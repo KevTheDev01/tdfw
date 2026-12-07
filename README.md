@@ -86,3 +86,7 @@ Alert sounds are from [Notifications](https://github.com/akx/Notifications) by a
 ## Naming
 
 The display name lives in one place: `APP` in `packages/shared/src/index.ts`.
+
+## Code signing
+
+Windows releases will use free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org), once the application is approved. See [CODE_SIGNING.md](CODE_SIGNING.md).
