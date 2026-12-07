@@ -1,0 +1,57 @@
+{
+  "name": "@app/desktop",
+  "version": "0.1.1",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "description": "TDFW (Torn Down For What), an unofficial desktop companion for Torn",
+  "author": "hexly",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
+    "test": "vitest run",
+    "dist": "electron-vite build && electron-builder --win"
+  },
+  "devDependencies": {
+    "@app/shared": "0.1.0",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "45.6.1",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "build": {
+    "appId": "app.tdfw.desktop",
+    "productName": "TDFW",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**",
+      "resources/**"
+    ],
+    "asarUnpack": [
+      "resources/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "resources/icon.png",
+      "artifactName": "TDFW-Setup-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "TDFW-Setup-${version}.exe"
+    },
+    "electronVersion": "45.6.1"
+  }
+}

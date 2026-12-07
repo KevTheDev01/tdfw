@@ -1,0 +1,102 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      VT_API_KEY: ${{ secrets.VT_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm test
+
+      - name: Check the tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $version = (Get-Content apps/desktop/package.json | ConvertFrom-Json).version
+          if ("v$version" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} does not match app version $version" }
+
+      - name: Build the installer
+        working-directory: apps/desktop
+        env:
+          MAIN_VITE_SERVER_URL: ${{ vars.SERVER_URL }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npx electron-vite build
+          npx electron-builder --win --publish never
+
+      - name: Checksum
+        id: sum
+        shell: pwsh
+        run: |
+          $file = Get-ChildItem apps/desktop/release/*.exe | Select-Object -First 1
+          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($file.Name)" | Out-File -Encoding ascii apps/desktop/release/SHA256SUMS.txt
+          "name=$($file.Name)" >> $env:GITHUB_OUTPUT
+          "hash=$hash" >> $env:GITHUB_OUTPUT
+
+      - name: VirusTotal scan
+        id: vt
+        if: env.VT_API_KEY != ''
+        uses: crazy-max/ghaction-virustotal@v4
+        with:
+          vt_api_key: ${{ secrets.VT_API_KEY }}
+          files: apps/desktop/release/*.exe
+
+      - name: Release notes
+        shell: pwsh
+        run: |
+          $link = if ("${{ steps.vt.outputs.analysis }}") { "https://www.virustotal.com/gui/file/${{ steps.sum.outputs.hash }}" } else { '' }
+          $notes = @(
+            "## Download",
+            "",
+            "**${{ steps.sum.outputs.name }}** for Windows 10 and 11.",
+            "",
+            "SHA-256: ``${{ steps.sum.outputs.hash }}``",
+            ""
+          )
+          if ($link) { $notes += "VirusTotal report: $link" } else { $notes += "VirusTotal report: not scanned for this build." }
+          $notes += ""
+          $notes += "Built by GitHub Actions from commit ${{ github.sha }}."
+          $notes += ""
+          $notes += "Windows may show an unrecognised app prompt because the installer is not code signed yet. Check the checksum and the VirusTotal report first, then choose More info and Run anyway."
+          $notes += ""
+          $notes += "Unofficial. TDFW is made by a player and is not affiliated with, endorsed by or sponsored by Torn."
+          $notes -join "`n" | Out-File -Encoding utf8 release-notes.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tdfw-windows
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/SHA256SUMS.txt
+            release-notes.md
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release-notes.md
+          draft: true
+          files: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/SHA256SUMS.txt

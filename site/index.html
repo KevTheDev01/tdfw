@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torn Down For What</title>
+<meta name="description" content="TDFW is a free, open source desktop app for Torn. Alerts, reminders and tools in one window. Unofficial and not affiliated with Torn.">
+<meta name="theme-color" content="#2f78c4">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231c1c1c'/%3E%3Cg transform='translate(7 7) scale(.78)'%3E%3Cpath d='M5 9H45V22H32V56H18V22H5Z' fill='%23f2f2ee'/%3E%3Ccircle cx='50' cy='48.5' r='7.5' fill='%2386bb3f'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preload" href="torn-city.webp" as="image" type="image/webp">
+<script>
+if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('motion')
+if (window.CSS && CSS.supports && CSS.supports('animation-timeline: --a') && CSS.supports('view-timeline-name: --a') && CSS.supports('rotate: x 1deg')) document.documentElement.classList.add('native')
+</script>
+<style>
+@font-face { font-family: 'Barlow'; font-weight: 400; font-style: normal; font-display: swap; src: url('fonts/barlow-400.woff2') format('woff2') }
+@font-face { font-family: 'Barlow'; font-weight: 600; font-style: normal; font-display: swap; src: url('fonts/barlow-600.woff2') format('woff2') }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-style: normal; font-display: swap; src: url('fonts/barlow-condensed-600.woff2') format('woff2') }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-style: normal; font-display: swap; src: url('fonts/barlow-condensed-700.woff2') format('woff2') }
+
+:root {
+  color-scheme: dark;
+  --void: #03060d;
+  --ink: #f2f2ee;
+  --dim: #a9adb5;
+  --faint: #737884;
+  --rule: #24293a;
+  --green: #86bb3f;
+  --sky-ink: #13203a;
+  --display: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif;
+  --body: 'Barlow', 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+  --gutter: clamp(20px, 5vw, 72px);
+  --u: min(calc(92vw / 64), calc(64vh / 40), 17px);
+}
+
+* { box-sizing: border-box }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-behavior: smooth; overflow-x: hidden }
+
+body {
+  margin: 0;
+  background: var(--void);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--ink); text-underline-offset: 0.18em; text-decoration-thickness: 1px }
+a:hover { text-decoration-thickness: 2px }
+a:focus-visible, button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 2px }
+
+h1, h2, h3, p { margin: 0 }
+h2, h3 { font-family: var(--display); font-weight: 600; line-height: 1; text-wrap: balance }
+
+.sky {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.sky > * { position: absolute; inset: 0 }
+.sky .day { background: linear-gradient(180deg, #2a6fbd 0%, #4f93d6 38%, #8cc0ea 72%, #c9e4f6 100%) }
+.sky .dusk {
+  opacity: 0;
+  background:
+    radial-gradient(120% 55% at 50% 108%, rgba(255, 176, 98, 0.95) 0%, rgba(240, 128, 92, 0.55) 38%, rgba(240, 128, 92, 0) 70%),
+    linear-gradient(180deg, #1d2c56 0%, #4c4f86 40%, #b76f7f 74%, #f1a368 100%);
+}
+.sky .night {
+  opacity: 0;
+  background:
+    radial-gradient(90% 40% at 50% 112%, rgba(72, 112, 60, 0.22) 0%, rgba(72, 112, 60, 0) 70%),
+    linear-gradient(180deg, #02040a 0%, #050b18 45%, #0a1526 80%, #0e1c2e 100%);
+}
+.sky canvas { opacity: 0 }
+.cloud { will-change: transform, opacity }
+.drift { position: absolute; left: 0; top: 0; width: 200%; height: 100% }
+.drift i { position: absolute; inset: 0; background-repeat: repeat-x; background-size: 50% 100%; background-position: 0 0 }
+.drift .o { opacity: 0 }
+.motion .near .drift { animation: slide 420s linear infinite }
+.motion .far .drift { animation: slide 720s linear infinite }
+@keyframes slide { to { transform: translate3d(-50%, 0, 0) } }
+
+main, footer { position: relative; z-index: 1 }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 28px;
+  background: var(--ink);
+  color: #000000;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn:hover { background: #ffffff }
+
+.stage { position: relative }
+
+.pin {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto auto;
+  justify-items: center;
+  gap: 40px;
+  padding: 0 var(--gutter) 72px;
+}
+
+.top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0;
+  color: var(--sky-ink);
+}
+.top a { color: inherit }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 600; font-size: 1.5rem; line-height: 1; letter-spacing: 0.03em; text-decoration: none }
+.brand svg { width: 24px; height: 24px }
+.top nav { display: flex; gap: 26px; font-size: 1.0625rem; font-weight: 600 }
+
+.scene { order: 2; display: flex; flex-direction: column; align-items: center; gap: 28px }
+.flip { position: relative; display: flex; flex-direction: column; align-items: center; gap: 28px }
+
+.lines { display: none }
+
+.reveal { order: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 3vh; color: var(--sky-ink) }
+.word { font-family: var(--display); font-weight: 700; font-size: clamp(7.5rem, 34vw, 25rem); line-height: 0.82; letter-spacing: 0.01em }
+.full { margin-top: 0.5em; font-family: var(--display); font-weight: 600; font-size: clamp(1.5rem, 3.4vw, 2.75rem); line-height: 1; letter-spacing: 0.02em }
+.sub { margin: 14px 0 26px; opacity: 0.8 }
+.fine { margin-top: 14px; font-size: 0.875rem; opacity: 0.7 }
+.hint { display: none }
+
+.motion .stage { height: 460vh; height: 460svh }
+.motion .pin {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+.motion .scene {
+  order: 0;
+  justify-content: center;
+  perspective: calc(var(--u) * 170);
+  -webkit-perspective: calc(var(--u) * 170);
+}
+.motion .flip {
+  display: block;
+  width: 64em;
+  height: 40em;
+  font-size: var(--u);
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+.motion .face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.motion .face.back { transform: rotateY(180deg); visibility: hidden }
+.motion.turned .face.back { visibility: visible }
+.motion.turned .face.front { visibility: hidden }
+.motion .lines {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 22vh;
+  height: 22svh;
+  min-height: 96px;
+}
+.motion .line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 22%;
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(1.75rem, 4.4vw, 3.25rem);
+  line-height: 1;
+  text-wrap: balance;
+  color: #13203a;
+  will-change: transform, opacity;
+}
+.motion .l2 { opacity: 0; text-shadow: 0 0 0.9em rgba(255, 226, 196, 0.6) }
+.motion .reveal {
+  order: 0;
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  padding: 0 var(--gutter);
+  color: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.motion .reveal.live { pointer-events: auto }
+.motion .word { will-change: transform }
+.motion .hint {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 18px;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: #2a3d5e;
+}
+
+.native.motion .stage { view-timeline-name: --story; view-timeline-axis: block }
+.native.motion .flip,
+.native.motion .face,
+.native.motion .line,
+.native.motion .reveal,
+.native.motion .word,
+.native.motion .hint {
+  animation-duration: 1ms;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: --story;
+  animation-range: contain 0% contain 100%;
+}
+.native.motion .flip { animation-name: turn, lean, shrink, drop; will-change: transform, rotate, scale, translate }
+.native.motion .face.front { animation-name: fade, front }
+.native.motion .face.back { animation-name: fade, back }
+.native.motion .l1 { animation-name: line1 }
+.native.motion .l2 { animation-name: line2 }
+.native.motion .reveal { animation-name: rise; pointer-events: auto }
+.native.motion .word { animation-name: settle }
+.native.motion .hint { animation-name: hintout }
+
+@keyframes turn {
+  0%, 16% { transform: rotateY(0deg); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1) }
+  50%, 100% { transform: rotateY(180deg) }
+}
+@keyframes lean {
+  0%, 16% { rotate: x 0deg; animation-timing-function: ease-in-out }
+  33% { rotate: x 5deg; animation-timing-function: ease-in-out }
+  50% { rotate: x 0deg }
+  70% { rotate: x 0deg; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6) }
+  90%, 100% { rotate: x -76deg }
+}
+@keyframes shrink {
+  0%, 16% { scale: 1; animation-timing-function: ease-in-out }
+  33% { scale: 0.9; animation-timing-function: ease-in-out }
+  50% { scale: 1 }
+  70% { scale: 1; animation-timing-function: ease-in }
+  90%, 100% { scale: 0.88 }
+}
+@keyframes drop {
+  0%, 70% { translate: 0 0; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6) }
+  90%, 100% { translate: 0 62vh }
+}
+@keyframes fade {
+  0%, 74% { opacity: 1 }
+  88%, 100% { opacity: 0 }
+}
+@keyframes front {
+  0%, 33% { visibility: visible }
+  33.01%, 100% { visibility: hidden }
+}
+@keyframes back {
+  0%, 32.99% { visibility: hidden }
+  33%, 100% { visibility: visible }
+}
+@keyframes line1 {
+  0%, 10% { opacity: 1; transform: translate3d(0, 0, 0) }
+  20%, 100% { opacity: 0; transform: translate3d(0, -14px, 0) }
+}
+@keyframes line2 {
+  0%, 44% { opacity: 0; transform: translate3d(0, 14px, 0) }
+  54%, 64% { opacity: 1; transform: translate3d(0, 0, 0) }
+  72%, 100% { opacity: 0; transform: translate3d(0, 0, 0) }
+}
+@keyframes rise {
+  0%, 79.99% { opacity: 0; transform: translate3d(0, 40px, 0); visibility: hidden }
+  80% { opacity: 0; transform: translate3d(0, 40px, 0); visibility: visible; animation-timing-function: ease-out }
+  95%, 100% { opacity: 1; transform: translate3d(0, 0, 0); visibility: visible }
+}
+@keyframes settle {
+  0%, 80% { transform: scale(1.12); animation-timing-function: ease-out }
+  95%, 100% { transform: scale(1) }
+}
+@keyframes hintout {
+  0% { opacity: 1 }
+  5%, 100% { opacity: 0 }
+}
+
+.face {
+  --bg: #191919;
+  --chrome: #202020;
+  --surface: #232323;
+  --raised: #2b2b2b;
+  --line: #333333;
+  --ctl: #2f2f2f;
+  --ctl-border: #484848;
+  --field: #141414;
+  --track: #0e0e0e;
+  --text: #ececec;
+  --muted: #b0b0b0;
+  --faint: #8c8c8c;
+  --ok: #a3d355;
+  font-size: calc(var(--u) * 0.0457142857);
+  width: 1400em;
+  height: 875em;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  border: 1em solid #3a3a3a;
+  border-radius: 8em;
+  box-shadow: 0 40em 90em rgba(8, 24, 52, 0.35), 0 8em 24em rgba(8, 24, 52, 0.25);
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+  line-height: 1.43;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.face > * { font-size: 14em }
+.ic { width: 1.43em; height: 1.43em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto }
+.mk { width: 1.29em; height: 1.29em; flex: 0 0 auto }
+
+.tb { flex: 0 0 3.143em; display: flex; align-items: center; gap: 0.714em; padding-left: 1em; background: var(--chrome); border-bottom: 0.0715em solid var(--line); white-space: nowrap }
+.tb .nm { display: flex; align-items: center; gap: 0.571em; padding-right: 0.43em; font-weight: 700; letter-spacing: 0.02em }
+.tb .ctl { display: flex; gap: 0.07em; color: var(--muted) }
+.tb .ctl span, .tb .ib { width: 2.286em; height: 2.286em; display: grid; place-items: center; color: var(--muted) }
+.tb .ctl .dis { opacity: 0.4 }
+.tb .ib.on { background: var(--ctl); border: 0.0715em solid var(--ctl-border); color: var(--text) }
+.bms { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.143em; padding-left: 0.571em; border-left: 0.0715em solid var(--line); overflow: hidden }
+.bms b { height: 2em; display: flex; align-items: center; padding: 0 0.77em; font-weight: 400; font-size: 0.929em; color: var(--muted) }
+.pg { flex: 1; color: var(--muted) }
+.go { height: 2.143em; display: flex; align-items: center; gap: 0.571em; padding: 0 0.571em; background: var(--field); border: 0.0715em solid var(--ctl-border); border-radius: 0.143em; color: var(--faint); font-size: 0.929em }
+.go .ic { width: 1.23em; height: 1.23em }
+.kb { padding: 0 0.45em; border: 0.077em solid var(--ctl-border); border-radius: 0.154em; font-size: 0.846em; color: var(--muted) }
+.caps { align-self: flex-start; display: flex; margin-left: 0.3em }
+.caps span { width: 3.286em; height: 3.143em; display: grid; place-items: center }
+.caps svg { width: 0.714em; height: 0.714em; stroke: var(--muted); stroke-width: 1; fill: none }
+
+.bd { flex: 1; min-height: 0; display: flex }
+.bd > * { font-size: 1em }
+.rl { flex: 0 0 5.43em; display: flex; flex-direction: column; gap: 0.143em; padding: 0.571em 0.43em; background: var(--chrome); border-right: 0.0715em solid var(--line) }
+.rl span { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.36em; padding: 0.82em 0 0.64em; font-size: 0.786em; color: var(--muted) }
+.rl span .ic, .rl span .mk { width: 2em; height: 2em }
+.rl .on { background: var(--ctl); color: var(--text); box-shadow: inset 0.27em 0 0 var(--green) }
+.rl .bg { position: absolute; top: 0.45em; right: 0.82em; min-width: 1.64em; padding: 0 0.36em; background: var(--green); color: #10180a; font-weight: 700; font-size: 1em; line-height: 1.55; text-align: center }
+.ct { flex: 1; min-width: 0; position: relative; background: #191919; overflow: hidden }
+.ct img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: left top; display: block }
+
+.sb { flex: 0 0 2.5em; display: flex; align-items: center; gap: 1.5em; padding: 0 1em; background: var(--chrome); border-top: 0.0833em solid var(--line); font-size: 12em; line-height: 1.33; white-space: nowrap; font-variant-numeric: tabular-nums }
+.sb .st { width: 8.4em; display: flex; flex-direction: column; gap: 0.17em }
+.sb .st u { display: block; height: 0.25em; background: var(--track); overflow: hidden }
+.sb .st u i { display: block; height: 100% }
+.sb .mu { color: var(--muted) }
+.sb .ok { color: var(--ok); font-weight: 600 }
+.sb .gr { flex: 1 }
+
+.pa { flex: 1; min-width: 0; background: var(--bg); overflow: hidden }
+.pi { max-width: 55.7em; margin: 0 auto; padding: 1.71em 2em }
+.hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.3em }
+.hd h4 { margin: 0; font-size: 1.571em; font-weight: 600 }
+.pr { height: 2.29em; display: flex; align-items: center; padding: 0 1em; background: var(--green); border: 0.0715em solid #4f7420; color: #10180a; font-weight: 600; border-radius: 0.143em }
+.lead { margin: 0 0 1.3em; color: var(--faint) }
+.rm { display: flex; align-items: center; gap: 0.86em; padding: 0.86em 0; border-top: 0.0715em solid var(--line) }
+.rm div { flex: 1; min-width: 0 }
+.rm small { display: block; font-size: 0.857em; color: var(--faint) }
+.rm .off { color: var(--faint) }
+.ch { padding: 0.14em 0.64em; background: var(--ctl); border: 0.0715em solid var(--ctl-border); border-radius: 0.143em; font-size: 0.857em; color: var(--text) }
+.rx { font-size: 0.857em; color: var(--faint) }
+
+.sd { flex: 0 0 21.43em; display: flex; flex-direction: column; background: var(--surface); border-left: 0.0715em solid var(--line) }
+.tabs { display: flex; gap: 0.143em; padding: 0.43em 0.571em; border-bottom: 0.0715em solid var(--line) }
+.tabs span { height: 2em; display: flex; align-items: center; padding: 0 0.86em; color: var(--muted); border: 0.0715em solid transparent; border-radius: 0.143em }
+.tabs .on { background: var(--ctl); border-color: var(--ctl-border); color: var(--text); font-weight: 600 }
+.dh { display: flex; justify-content: space-between; padding: 0.71em 0.86em; font-size: 0.857em }
+.dh em { font-style: normal; color: var(--faint) }
+.dl { flex: 1; padding: 0 0.86em }
+.dl p { display: flex; align-items: center; gap: 0.6em; margin: 0; padding: 0.55em 0; border-top: 0.0715em solid var(--line); font-size: 0.929em }
+.dl s { color: var(--faint) }
+.cb { flex: 0 0 1em; height: 1em; border: 0.0715em solid var(--ctl-border); border-radius: 0.143em; background: var(--field) }
+.cb.y { background: var(--green); border-color: var(--green) }
+.da { display: flex; gap: 0.43em; padding: 0.71em 0.86em }
+.da span { flex: 1; height: 2.29em; display: flex; align-items: center; padding: 0 0.6em; background: var(--field); border: 0.0715em solid var(--ctl-border); color: var(--faint); border-radius: 0.143em }
+.da b { height: 2.29em; display: flex; align-items: center; padding: 0 0.9em; background: var(--ctl); border: 0.0715em solid var(--ctl-border); font-weight: 400; border-radius: 0.143em }
+
+.block { padding: clamp(72px, 12vw, 160px) var(--gutter) 0; max-width: 1280px; margin: 0 auto }
+.split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(28px, 6vw, 96px) }
+.split > h2 { font-size: clamp(1.5rem, 2.6vw, 2.125rem); color: var(--dim); letter-spacing: 0.01em }
+.says { display: flex; flex-direction: column; gap: clamp(48px, 7vw, 88px) }
+.says h3 { font-size: clamp(2.25rem, 5.6vw, 4.5rem); letter-spacing: 0.005em }
+.says p { margin-top: 16px; max-width: 34em; color: var(--dim) }
+
+.proof { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 4vw, 56px) clamp(28px, 6vw, 96px); margin: 0 }
+.proof div { padding-top: 18px; border-top: 1px solid var(--rule) }
+.proof dt { font-family: var(--display); font-weight: 600; font-size: 1.625rem; line-height: 1.1 }
+.proof dd { margin: 8px 0 0; max-width: 30em; color: var(--dim) }
+.lede { margin: 18px 0 clamp(36px, 5vw, 64px); max-width: 34em; color: var(--dim) }
+.big { font-size: clamp(2.5rem, 6.4vw, 5.25rem); letter-spacing: 0.005em }
+
+.get { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 28px; margin-top: 30px }
+.get .btn { min-height: 60px; padding: 0 36px; font-size: 1.1875rem }
+.get ul { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; padding: 0; list-style: none; font-size: 0.9375rem }
+.notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px clamp(28px, 6vw, 96px); margin-top: clamp(40px, 6vw, 72px) }
+.notes p { max-width: 32em; color: var(--dim) }
+.notes b { display: block; margin-bottom: 6px; color: var(--ink); font-weight: 600 }
+
+footer { max-width: 1280px; margin: 0 auto; padding: clamp(72px, 12vw, 160px) var(--gutter) 40px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; font-size: 0.875rem; color: var(--faint) }
+footer a { color: var(--ink); margin-left: 14px; font-weight: 600 }
+
+@media (max-width: 760px) {
+  :root { --u: min(calc(92vw / 43), calc(58vh / 54), 14px) }
+  .motion .flip { width: 43em; height: 54em }
+  .face { width: 940em; height: 1181em }
+  .bms, .go span, .go .kb, .sb .tm, .sd { display: none }
+  .sb { gap: 1em }
+  .sb .st:nth-child(3), .sb .st:nth-child(4) { display: none }
+  .split, .proof, .notes { grid-template-columns: minmax(0, 1fr) }
+  .top nav { gap: 16px }
+}
+
+@supports (height: 1svh) {
+  :root { --u: min(calc(92vw / 64), calc(64svh / 40), 17px) }
+  @media (max-width: 760px) {
+    :root { --u: min(calc(92vw / 43), calc(58svh / 54), 14px) }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important }
+  html { scroll-behavior: auto }
+}
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true">
+<div class="day"></div>
+<div class="dusk"></div>
+<div class="night"></div>
+<canvas id="stars"></canvas>
+<div class="cloud far"><div class="drift"><i class="w"></i><i class="o"></i></div></div>
+<div class="cloud near"><div class="drift"><i class="w"></i><i class="o"></i></div></div>
+</div>
+<main>
+<section class="stage">
+<div class="pin">
+<header class="top">
+<a class="brand" href="#top" id="top" aria-label="TDFW, back to top">
+<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M5 9H45V22H32V56H18V22H5Z" fill="currentColor"></path><circle cx="50" cy="48.5" r="7.5" fill="#86bb3f"></circle></svg>
+<span>TDFW</span>
+</a>
+<nav aria-label="Site">
+<a href="https://github.com/KevTheDev01/TDFW">Source</a>
+<a href="#download">Download</a>
+</nav>
+</header>
+
+<div class="scene">
+<div class="flip">
+<div class="face front" role="img" aria-label="The TDFW window showing Torn's City page, with bookmarks along the top and your bars and timers along the bottom.">
+<div class="tb" aria-hidden="true">
+<span class="nm"><svg class="mk" viewBox="0 0 64 64"><path d="M5 9H45V22H32V56H18V22H5Z" fill="#ececec"></path><circle cx="50" cy="48.5" r="7.5" fill="#86bb3f"></circle></svg>TDFW</span>
+<span class="ctl">
+<span><svg class="ic" viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6"></path></svg></span>
+<span class="dis"><svg class="ic" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"></path></svg></span>
+<span><svg class="ic" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95"></path><path d="M19 4.5v4h-4"></path></svg></span>
+<span><svg class="ic" viewBox="0 0 24 24"><path d="M4.5 11 12 4.5l7.5 6.5"></path><path d="M6.5 9.5V19.5h11V9.5"></path></svg></span>
+</span>
+<span class="bms"><b>Gym</b><b>Crimes</b><b>Items</b><b>Item Market</b><b>Travel</b><b>Faction</b><b>Bank</b><span class="ib"><svg class="ic" viewBox="0 0 24 24"><path d="m12 4.5 2.3 4.7 5.2.7-3.8 3.6.9 5.1-4.6-2.4-4.6 2.4.9-5.1-3.8-3.6 5.2-.7Z"></path></svg></span></span>
+<span class="go"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"></circle><path d="m15.5 15.5 4 4"></path></svg><span>Go to</span><span class="kb">Ctrl K</span></span>
+<span class="ib"><svg class="ic" viewBox="0 0 24 24"><path d="M6.5 4.5h11v15h-11Z"></path><path d="M9.5 9h5M9.5 12h5M9.5 15h3"></path></svg></span>
+<span class="caps"><span><svg viewBox="0 0 10 10"><path d="M0 5h10"></path></svg></span><span><svg viewBox="0 0 10 10"><path d="M0.5 0.5h9v9h-9z"></path></svg></span><span><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"></path></svg></span></span>
+</div>
+<div class="bd" aria-hidden="true">
+<div class="rl">
+<span class="on"><svg class="mk" viewBox="0 0 64 64"><path d="M5 9H45V22H32V56H18V22H5Z" fill="currentColor"></path><circle cx="50" cy="48.5" r="7.5" fill="#86bb3f"></circle></svg>Torn</span>
+<span><svg class="ic" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>Alerts<b class="bg">2</b></span>
+<span><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>Reminders</span>
+<span><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.8"></circle><path d="M4.5 20.5c1.4-3.8 4.2-5.6 7.5-5.6s6.1 1.8 7.5 5.6"></path></svg>Account</span>
+<span><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"></path><circle cx="15" cy="7" r="2.3"></circle><circle cx="9" cy="17" r="2.3"></circle></svg>Settings</span>
+</div>
+<div class="ct"><img src="torn-city.webp" alt="" width="1324" height="790" decoding="async"></div>
+</div>
+<div class="sb" aria-hidden="true">
+<span class="st"><span><span class="mu">Energy</span> 1000/150</span><u><i style="width: 100%; background: #74ad3c"></i></u></span>
+<span class="st"><span><span class="mu">Nerve</span> 39/39</span><u><i style="width: 100%; background: #cf4b40"></i></u></span>
+<span class="st"><span><span class="mu">Happy</span> 2775/2775</span><u><i style="width: 100%; background: #dab43c"></i></u></span>
+<span class="st"><span><span class="mu">Life</span> 1023/1023</span><u><i style="width: 100%; background: #4585cb"></i></u></span>
+<span class="tm"><span class="mu">Drug</span> <b class="ok">Ready</b></span>
+<span class="tm"><span class="mu">Booster</span> <b class="ok">Ready</b></span>
+<span class="tm"><span class="mu">Education</span> <b>2d 4h</b></span>
+<span class="gr"></span>
+<span class="mu">TCT 15:28:07</span>
+<span class="mu">Hexly [3268572]</span>
+</div>
+</div>
+
+<div class="face back" role="img" aria-label="The TDFW window on its Reminders page, with the daily task list open on the right.">
+<div class="tb" aria-hidden="true">
+<span class="nm"><svg class="mk" viewBox="0 0 64 64"><path d="M5 9H45V22H32V56H18V22H5Z" fill="#ececec"></path><circle cx="50" cy="48.5" r="7.5" fill="#86bb3f"></circle></svg>TDFW</span>
+<span class="pg">Reminders</span>
+<span class="go"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"></circle><path d="m15.5 15.5 4 4"></path></svg><span>Go to</span><span class="kb">Ctrl K</span></span>
+<span class="ib on"><svg class="ic" viewBox="0 0 24 24"><path d="M6.5 4.5h11v15h-11Z"></path><path d="M9.5 9h5M9.5 12h5M9.5 15h3"></path></svg></span>
+<span class="caps"><span><svg viewBox="0 0 10 10"><path d="M0 5h10"></path></svg></span><span><svg viewBox="0 0 10 10"><path d="M0.5 0.5h9v9h-9z"></path></svg></span><span><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"></path></svg></span></span>
+</div>
+<div class="bd" aria-hidden="true">
+<div class="rl">
+<span><svg class="mk" viewBox="0 0 64 64"><path d="M5 9H45V22H32V56H18V22H5Z" fill="currentColor"></path><circle cx="50" cy="48.5" r="7.5" fill="#86bb3f"></circle></svg>Torn</span>
+<span><svg class="ic" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>Alerts<b class="bg">2</b></span>
+<span class="on"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>Reminders</span>
+<span><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.8"></circle><path d="M4.5 20.5c1.4-3.8 4.2-5.6 7.5-5.6s6.1 1.8 7.5 5.6"></path></svg>Account</span>
+<span><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"></path><circle cx="15" cy="7" r="2.3"></circle><circle cx="9" cy="17" r="2.3"></circle></svg>Settings</span>
+</div>
+<div class="pa">
+<div class="pi">
+<div class="hd"><h4>Reminders</h4><span class="pr">New reminder</span></div>
+<p class="lead">Your own nudges. They stay quiet when there is nothing to do.</p>
+<div class="rm"><div>Train at the gym<small>Every day at 18:00 TCT, only when energy is full</small></div><span class="ch">Open Gym</span><span class="rx">Remove</span></div>
+<div class="rm"><div>Put your cash somewhere safe<small>Every time TDFW opens</small></div><span class="ch">Open Bank</span><span class="rx">Remove</span></div>
+<div class="rm"><div>Check the market<small>Every 2 hours, only when not travelling</small></div><span class="ch">Open Item Market</span><span class="rx">Remove</span></div>
+<div class="rm"><div class="off">Use your refills<small>Mon to Fri at 21:00 TCT, paused</small></div><span class="ch">Open Points</span><span class="rx">Remove</span></div>
+</div>
+</div>
+<div class="sd">
+<div class="tabs"><span>Notes</span><span class="on">Daily tasks</span></div>
+<div class="dh"><span>2 of 6 done</span><em>Resets 00:00 TCT</em></div>
+<div class="dl">
+<p><span class="cb y"></span><s>Use your energy and nerve refills</s></p>
+<p><span class="cb y"></span><s>Train at the gym</s></p>
+<p><span class="cb"></span>Spend your nerve on crimes</p>
+<p><span class="cb"></span>Take a drug or booster when the cooldown is over</p>
+<p><span class="cb"></span>Spin the wheels at the casino</p>
+<p><span class="cb"></span>Put your cash somewhere safe before you log off</p>
+</div>
+<div class="da"><span>Add a daily task</span><b>Add</b></div>
+</div>
+</div>
+<div class="sb" aria-hidden="true">
+<span class="st"><span><span class="mu">Energy</span> 1000/150</span><u><i style="width: 100%; background: #74ad3c"></i></u></span>
+<span class="st"><span><span class="mu">Nerve</span> 39/39</span><u><i style="width: 100%; background: #cf4b40"></i></u></span>
+<span class="st"><span><span class="mu">Happy</span> 2775/2775</span><u><i style="width: 100%; background: #dab43c"></i></u></span>
+<span class="st"><span><span class="mu">Life</span> 1023/1023</span><u><i style="width: 100%; background: #4585cb"></i></u></span>
+<span class="tm"><span class="mu">Drug</span> <b class="ok">Ready</b></span>
+<span class="tm"><span class="mu">Booster</span> <b class="ok">Ready</b></span>
+<span class="tm"><span class="mu">Education</span> <b>2d 4h</b></span>
+<span class="gr"></span>
+<span class="mu">TCT 15:28:07</span>
+<span class="mu">Hexly [3268572]</span>
+</div>
+</div>
+</div>
+
+<div class="lines" aria-hidden="true">
+<p class="line l1">Torn, in a window of its own.</p>
+<p class="line l2">Turn it over. Your tools are on the back.</p>
+</div>
+
+<div class="reveal">
+<h1 class="word">TDFW</h1>
+<p class="full">Torn Down For What</p>
+<p class="sub">A desktop app for Torn. Free and open source.</p>
+<a class="btn" href="#download">Download for Windows</a>
+<p class="fine">Unofficial. Made by a player, not by Torn.</p>
+</div>
+
+<p class="hint" aria-hidden="true">Scroll</p>
+</div>
+</section>
+
+<section class="block split">
+<h2>What it does</h2>
+<div class="says">
+<div>
+<h3>It tells you, so you can stop checking.</h3>
+<p>Energy full, a flight landing, a chain about to drop, too much cash in your pocket. TDFW watches through Torn's API and sends a normal Windows notification, even with the game closed.</p>
+</div>
+<div>
+<h3>Reminders that wait for the right moment.</h3>
+<p>Write your own and pick the days and times. Add a condition such as only when energy is full, and they stay quiet when there is nothing to do.</p>
+</div>
+<div>
+<h3>One app, one key.</h3>
+<p>Your API key is encrypted on your PC and only ever sent to api.torn.com. TDFW never needs a Full Access key and never asks for your Torn password.</p>
+</div>
+</div>
+</section>
+
+<section class="block">
+<h2 class="big">Don't take our word for it.</h2>
+<p class="lede">TDFW holds your API key, so you should be able to check exactly what it does with it.</p>
+<dl class="proof">
+<div><dt>Read the code</dt><dd>The whole app is open source under GPLv3. <a href="https://github.com/KevTheDev01/TDFW">Source on GitHub</a></dd></div>
+<div><dt>Built in the open</dt><dd>Every release is built by GitHub from that public code, never on a private PC.</dd></div>
+<div><dt>Scanned before you run it</dt><dd>Each download comes with its VirusTotal report and a checksum.</dd></div>
+<div><dt>Unofficial</dt><dd>TDFW is made by a player. It is not affiliated with, endorsed by or sponsored by Torn.</dd></div>
+</dl>
+</section>
+
+<section class="block" id="download">
+<h2 class="big">Get TDFW</h2>
+<div class="get">
+<a class="btn" href="https://github.com/KevTheDev01/TDFW/releases/latest">Download for Windows</a>
+<ul>
+<li><a href="https://github.com/KevTheDev01/TDFW/releases/latest">VirusTotal report</a></li>
+<li><a href="https://github.com/KevTheDev01/TDFW/releases/latest">Checksum</a></li>
+<li><a href="https://github.com/KevTheDev01/TDFW">Source</a></li>
+</ul>
+</div>
+<div class="notes">
+<p><b>What it costs</b>Nothing. Premium is optional and paid in Xanax, inside the game.</p>
+<p><b>What Windows may say</b>A new release can show an unrecognised app prompt. That is normal for new software, and the VirusTotal report is there so you can check first.</p>
+<p><b>What you need</b>Windows 10 or 11.</p>
+<p><b>No account needed</b>Alerts, reminders and tools all work without one. An account is only for premium and for sharing scripts.</p>
+</div>
+</section>
+
+<section class="block" id="privacy">
+<h2 class="big">What TDFW keeps</h2>
+<p class="lede">As little as it can, and most of it never leaves your PC.</p>
+<dl class="proof">
+<div><dt>On your PC</dt><dd>Your API key, encrypted, plus your settings and reminders. The key is only ever sent to api.torn.com.</dd></div>
+<div><dt>On the TDFW server</dt><dd>Nothing about you, unless you make an account. Then it holds your email address, and your Torn ID once you have sent Xanax for premium. The app also asks the server for announcements, and that request carries nothing that identifies you.</dd></div>
+<div><dt>What gets counted</dt><dd>Two totals: how many accounts exist, and how many times OK was pressed on an announcement. There is no tracking and no activity log, in the app or on this site.</dd></div>
+<div><dt>Your Torn password</dt><dd>Never asked for and never seen. You log in to Torn on Torn's own page.</dd></div>
+</dl>
+</section>
+</main>
+
+<footer>
+<span>Unofficial fan-made tool. Not affiliated with, endorsed by or sponsored by Torn.</span>
+<span>Made by hexly. <a href="https://github.com/KevTheDev01/TDFW">Source</a> <a href="#privacy">Privacy</a></span>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement
+  var stage = document.querySelector('.stage')
+  var reveal = document.querySelector('.reveal')
+  var dusk = document.querySelector('.sky .dusk')
+  var night = document.querySelector('.sky .night')
+  var stars = document.getElementById('stars')
+  var near = document.querySelector('.cloud.near')
+  var far = document.querySelector('.cloud.far')
+  var warm = document.querySelectorAll('.drift .o')
+  var meta = document.querySelector('meta[name="theme-color"]')
+  var starWidth = 0
+  var starHeight = 0
+  var queued = false
+
+  function random(seed) {
+    return function () {
+      seed = (seed + 0x6d2b79f5) | 0
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  }
+
+  function clamp(value) {
+    return value < 0 ? 0 : value > 1 ? 1 : value
+  }
+
+  function ease(from, to, value) {
+    var t = clamp((value - from) / (to - from))
+    return t * t * (3 - 2 * t)
+  }
+
+  function mix(a, b, t) {
+    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * t) + ',' + Math.round(a[1] + (b[1] - a[1]) * t) + ',' + Math.round(a[2] + (b[2] - a[2]) * t) + ')'
+  }
+
+  function drawStars() {
+    var width = window.innerWidth
+    var height = Math.round(Math.max(window.innerHeight, screen.height || 0))
+    if (width === starWidth && Math.abs(height - starHeight) < 160) return
+    starWidth = width
+    starHeight = height
+    var ratio = Math.min(window.devicePixelRatio || 1, 2)
+    var ctx = stars.getContext('2d')
+    stars.width = Math.round(width * ratio)
+    stars.height = Math.round(height * ratio)
+    stars.style.width = width + 'px'
+    stars.style.height = height + 'px'
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    ctx.clearRect(0, 0, width, height)
+    var next = random(20261207)
+    var count = Math.min(700, Math.round((width * height) / 3200))
+    for (var i = 0; i < count; i++) {
+      var depth = Math.pow(next(), 6)
+      var y = Math.pow(next(), 1.7) * height
+      var size = 0.35 + depth * 1.25
+      var alpha = (0.25 + Math.pow(next(), 2) * 0.7) * (1 - (y / height) * 0.75)
+      ctx.fillStyle = (next() < 0.15 ? 'rgba(214,226,255,' : 'rgba(255,255,255,') + alpha.toFixed(3) + ')'
+      ctx.beginPath()
+      ctx.arc(next() * width, y, size, 0, 6.2832)
+      ctx.fill()
+    }
+  }
+
+  function noise(seed) {
+    var next = random(seed)
+    var grid = new Float32Array(64 * 64)
+    for (var i = 0; i < grid.length; i++) grid[i] = next()
+    function at(x, y, period) {
+      return grid[(((y % 64) + 64) % 64) * 64 + (((x % period) + period) % period)]
+    }
+    function smooth(x, y, period) {
+      var x0 = Math.floor(x)
+      var y0 = Math.floor(y)
+      var fx = x - x0
+      var fy = y - y0
+      fx = fx * fx * (3 - 2 * fx)
+      fy = fy * fy * (3 - 2 * fy)
+      var a = at(x0, y0, period)
+      var b = at(x0 + 1, y0, period)
+      var c = at(x0, y0 + 1, period)
+      var d = at(x0 + 1, y0 + 1, period)
+      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
+    }
+    return function (x, y, period) {
+      var total = 0
+      var amp = 0.5
+      for (var o = 0; o < 5; o++) {
+        total += smooth(x, y, period) * amp
+        x *= 2
+        y *= 2
+        period *= 2
+        amp *= 0.5
+      }
+      return total / 0.96875
+    }
+  }
+
+  function clouds(width, height, seed, cells, rows, band, cover) {
+    var fbm = noise(seed)
+    var white = document.createElement('canvas')
+    var glow = document.createElement('canvas')
+    white.width = glow.width = width
+    white.height = glow.height = height
+    var a = white.getContext('2d')
+    var b = glow.getContext('2d')
+    var day = a.createImageData(width, height)
+    var dusk = b.createImageData(width, height)
+    for (var y = 0; y < height; y++) {
+      var v = y / height
+      var shape = ease(band[0], band[1], v) * (1 - ease(band[2], band[3], v))
+      for (var x = 0; x < width; x++) {
+        var u = (x / width) * cells
+        var n = fbm(u, v * rows, cells)
+        var lift = fbm(u, (v + 0.035) * rows, cells)
+        var d = n + (shape - 1) * 0.55 - cover
+        var alpha = ease(0.42, 0.66, d)
+        if (alpha <= 0) continue
+        var light = clamp(0.62 + (n - lift) * 5)
+        var k = (y * width + x) * 4
+        day.data[k] = 196 + 59 * light
+        day.data[k + 1] = 206 + 49 * light
+        day.data[k + 2] = 222 + 33 * light
+        day.data[k + 3] = alpha * 235
+        dusk.data[k] = 150 + 105 * light
+        dusk.data[k + 1] = 104 + 98 * light
+        dusk.data[k + 2] = 128 + 36 * light
+        dusk.data[k + 3] = alpha * 235
+      }
+    }
+    a.putImageData(day, 0, 0)
+    b.putImageData(dusk, 0, 0)
+    return [white.toDataURL(), glow.toDataURL()]
+  }
+
+  function fitClouds() {
+    var tile = Math.round(Math.max(window.innerWidth, window.innerHeight * 1.6))
+    var drifts = document.querySelectorAll('.drift')
+    for (var i = 0; i < drifts.length; i++) {
+      drifts[i].style.width = tile * 2 + 'px'
+      var tiles = drifts[i].querySelectorAll('i')
+      for (var j = 0; j < tiles.length; j++) tiles[j].style.backgroundSize = tile + 'px 100%'
+    }
+  }
+
+  function paintClouds(layer, images) {
+    var tiles = layer.querySelectorAll('i')
+    tiles[0].style.backgroundImage = 'url(' + images[0] + ')'
+    tiles[1].style.backgroundImage = 'url(' + images[1] + ')'
+  }
+
+  function sky(q) {
+    var sunset = ease(0.22, 0.48, q)
+    var dark = ease(0.5, 0.82, q)
+    dusk.style.opacity = sunset.toFixed(3)
+    night.style.opacity = dark.toFixed(3)
+    stars.style.opacity = ease(0.6, 0.9, q).toFixed(3)
+    var fade = (1 - ease(0.5, 0.76, q)).toFixed(3)
+    near.style.opacity = fade
+    far.style.opacity = fade
+    for (var i = 0; i < warm.length; i++) warm[i].style.opacity = ease(0.24, 0.46, q).toFixed(3)
+    var rise = Math.min(window.scrollY, window.innerHeight * 4)
+    near.style.transform = 'translate3d(0,' + (-rise * 0.06).toFixed(1) + 'px,0)'
+    far.style.transform = 'translate3d(0,' + (-rise * 0.025).toFixed(1) + 'px,0)'
+    var ink = ease(0.28, 0.4, q)
+    root.style.setProperty('--sky-ink', mix([19, 32, 58], [242, 242, 238], ink))
+    meta.setAttribute('content', dark > 0.5 ? '#050b18' : sunset > 0.5 ? '#1d2c56' : '#2a6fbd')
+  }
+
+  var flipEl = document.querySelector('.flip')
+  var faces = document.querySelectorAll('.face')
+  var line1 = document.querySelector('.l1')
+  var line2 = document.querySelector('.l2')
+  var word = document.querySelector('.word')
+  var hint = document.querySelector('.hint')
+  var driven = [flipEl, faces[0], faces[1], line1, line2, reveal, word, hint]
+  var native = root.classList.contains('native')
+  var shown = -1
+  var painted = false
+
+  function paint(p) {
+    var flip = ease(0.16, 0.5, p)
+    var turn = Math.sin(flip * Math.PI)
+    var drop = ease(0.7, 0.9, p)
+    var fall = drop * drop
+    var alive = (1 - ease(0.74, 0.88, p)).toFixed(3)
+    var first = 1 - ease(0.1, 0.2, p)
+    var second = ease(0.44, 0.54, p) * (1 - ease(0.64, 0.72, p))
+    var rev = ease(0.8, 0.95, p)
+    flipEl.style.transform =
+      'translate3d(0,' + (fall * 62).toFixed(2) + 'vh,0) rotateX(' + (fall * -76 + turn * 5).toFixed(2) +
+      'deg) rotateY(' + (flip * 180).toFixed(2) + 'deg) scale(' + (1 - turn * 0.1 - drop * 0.12).toFixed(4) + ')'
+    faces[0].style.opacity = alive
+    faces[1].style.opacity = alive
+    root.classList.toggle('turned', flip > 0.5)
+    line1.style.opacity = first.toFixed(3)
+    line1.style.transform = 'translate3d(0,' + ((1 - first) * -14).toFixed(1) + 'px,0)'
+    line2.style.opacity = second.toFixed(3)
+    line2.style.transform = 'translate3d(0,' + ((1 - ease(0.44, 0.54, p)) * 14).toFixed(1) + 'px,0)'
+    reveal.style.opacity = rev.toFixed(3)
+    reveal.style.transform = 'translate3d(0,' + ((1 - rev) * 40).toFixed(1) + 'px,0)'
+    word.style.transform = 'scale(' + (1.12 - rev * 0.12).toFixed(4) + ')'
+    hint.style.opacity = (1 - ease(0, 0.05, p)).toFixed(3)
+    reveal.classList.toggle('live', rev > 0.6)
+    painted = true
+  }
+
+  function unpaint() {
+    for (var i = 0; i < driven.length; i++) driven[i].removeAttribute('style')
+    root.classList.remove('turned')
+    reveal.classList.remove('live')
+    painted = false
+    shown = -1
+  }
+
+  function progress() {
+    var box = stage.getBoundingClientRect()
+    var travel = box.height - window.innerHeight
+    if (travel < window.innerHeight) travel = window.innerHeight * 1.4
+    return clamp(-box.top / travel)
+  }
+
+  function frame() {
+    queued = false
+    var target = progress()
+    sky(target)
+    if (native) return
+    if (!root.classList.contains('motion')) {
+      if (painted) unpaint()
+      return
+    }
+    shown = shown < 0 ? target : shown + (target - shown) * 0.22
+    if (Math.abs(target - shown) < 0.0005) shown = target
+    paint(shown)
+    if (shown !== target) queue()
+  }
+
+  function queue() {
+    if (queued) return
+    queued = true
+    window.requestAnimationFrame(frame)
+  }
+
+  var quiet = window.matchMedia('(prefers-reduced-motion: reduce)')
+  function motion() {
+    root.classList.toggle('motion', !quiet.matches)
+    queue()
+  }
+  if (quiet.addEventListener) quiet.addEventListener('change', motion)
+
+  window.addEventListener('scroll', queue, { passive: true })
+  window.addEventListener('resize', function () {
+    drawStars()
+    fitClouds()
+    queue()
+  })
+  window.addEventListener('orientationchange', function () {
+    starWidth = 0
+    drawStars()
+    queue()
+  })
+  drawStars()
+  fitClouds()
+  frame()
+  paintClouds(near, clouds(480, 300, 4127, 5, 3.2, [0.3, 0.62, 0.9, 1], 0.02))
+  paintClouds(far, clouds(400, 240, 9311, 7, 6, [0.5, 0.7, 0.8, 0.95], 0.06))
+})()
+</script>
+</body>
+</html>
