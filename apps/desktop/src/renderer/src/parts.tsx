@@ -17,7 +17,7 @@ const KEY_TERMS = [
   ['Data storage', 'Only on this PC'],
   ['Data sharing', 'Nobody. If you join a War Room, your claims and enemy hits on you are shared with your faction'],
   ['Purpose of use', 'Your own alerts, reminders and tools'],
-  ['Key storage and sharing', 'Stored encrypted on this PC, never shared. Only if you join a War Room is it sent once to the TDFW server to check your faction, then thrown away'],
+  ['Key storage and sharing', 'Stored encrypted on this PC, never shared. Only if you join a War Room or link your forum name is it sent once to the TDFW server to check who you are, then thrown away'],
   ['Key access level', 'Limited Access']
 ] as const
 

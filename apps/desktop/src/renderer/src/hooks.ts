@@ -112,7 +112,7 @@ export function useUpdate(): UpdateInfo | null {
 
 export function useHire(): HireState {
   return useLive<HireState>(
-    { running: false, phase: '', checked: 0, found: [], error: null, finishedAt: null },
+    { running: false, progress: 0, phase: '', checked: 0, found: [], error: null, finishedAt: null },
     () => window.desktop.getHire(),
     (listener) => window.desktop.onHire(listener)
   )

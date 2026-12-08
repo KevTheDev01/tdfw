@@ -1,6 +1,6 @@
 {
   "name": "@app/desktop",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "license": "GPL-3.0-only",
   "private": true,
   "description": "TDFW (Torn Down For What), an unofficial desktop companion for Torn",
@@ -22,6 +22,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "45.6.1",
     "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
     "electron-vite": "^6.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -52,6 +53,14 @@
       "allowToChangeInstallationDirectory": true,
       "artifactName": "TDFW-Setup-${version}.exe"
     },
-    "electronVersion": "45.6.1"
+    "electronVersion": "45.6.1",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "KevTheDev01",
+        "repo": "tdfw",
+        "releaseType": "release"
+      }
+    ]
   }
 }

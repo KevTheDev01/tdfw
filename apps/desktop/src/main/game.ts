@@ -15,6 +15,7 @@ export interface GameOptions {
   onShortcut: (shortcut: Shortcut) => void
   onExternal?: (url: string) => void
   scripts?: () => InstalledScript[]
+  preload?: string
 }
 
 export function shortcutFor(input: { key: string; control: boolean; meta: boolean; alt: boolean; shift: boolean }): Shortcut | GameAction | null {
@@ -78,7 +79,7 @@ export function createGame(options: GameOptions) {
     torn.setPermissionCheckHandler((_contents, permission) => permission === 'clipboard-sanitized-write')
     torn.on('will-download', (event) => event.preventDefault())
     const created = new WebContentsView({
-      webPreferences: { partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false }
+      webPreferences: { partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false, ...(options.preload ? { preload: options.preload } : {}) }
     })
     created.setBackgroundColor('#191919')
     const contents = created.webContents
@@ -159,6 +160,15 @@ export function createGame(options: GameOptions) {
     },
     focus(): void {
       view?.webContents.focus()
+    },
+    isGame(contents: Electron.WebContents): boolean {
+      return view !== null && contents === view.webContents
+    },
+    send(channel: string, value: unknown): void {
+      if (view && !view.webContents.isDestroyed()) view.webContents.send(channel, value)
+    },
+    reload(): void {
+      view?.webContents.reload()
     }
   }
 }

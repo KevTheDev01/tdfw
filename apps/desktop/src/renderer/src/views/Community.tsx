@@ -1,5 +1,5 @@
 import { BOARD_INFO, FORUM_BOARDS, FORUM_PAGE, type AccountStatus, type ForumBoard, type ForumPost, type ForumThread } from '@app/shared'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { timeAgo, useNow } from '../hooks'
 
 const STATUS_LABELS: Record<string, string> = { open: 'Open', planned: 'Planned', fixed: 'Fixed', declined: 'Declined' }
@@ -14,37 +14,37 @@ export function useAccount(): [AccountStatus | null, () => void] {
 }
 
 export function NameGate({ status, refresh, onAccount, action }: { status: AccountStatus | null; refresh: () => void; onAccount: () => void; action: string }) {
-  const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   if (!status) return null
   if (!status.signedIn) {
     return (
-      <div className="gate">
-        <p className="small">Sign in to your free TDFW account to {action}. Reading is open to everyone.</p>
+      <div className="gate line spread">
+        <span className="small">Sign in to {action}.</span>
         <button type="button" className="chip" onClick={onAccount}>
-          Go to Account
+          Sign in
         </button>
       </div>
     )
   }
   if (status.me?.displayName) return null
-  async function save(event: FormEvent): Promise<void> {
-    event.preventDefault()
-    const result = await window.desktop.setForumName(name)
+  async function link(): Promise<void> {
+    setBusy(true)
+    const result = await window.desktop.linkTornName()
+    setBusy(false)
     setError(result.error)
     if (!result.error) refresh()
   }
   return (
-    <form className="gate line" onSubmit={(event) => void save(event)}>
-      <label className="grow">
-        <span className="label">Pick the name people will see. Using your Torn name helps people know who you are.</span>
-        <input value={name} maxLength={20} onChange={(event) => setName(event.target.value)} placeholder="3 to 20 letters or numbers" />
-      </label>
-      <button type="submit" className="primary">
-        Save name
-      </button>
+    <div className="gate">
+      <div className="line spread">
+        <span className="small">Posts show your Torn name. Your key is checked once and never stored.</span>
+        <button type="button" className="primary" disabled={busy} onClick={() => void link()}>
+          {busy ? 'Checking' : 'Use my Torn name'}
+        </button>
+      </div>
       {error ? <p className="bad small">{error}</p> : null}
-    </form>
+    </div>
   )
 }
 
@@ -67,7 +67,7 @@ function Author({ name, staff, at, now }: { name: string; staff: boolean; at: st
   )
 }
 
-function Thread({ id, onBack, canPost }: { id: number; onBack: () => void; canPost: boolean }) {
+function Thread({ id, onBack, canPost, gate }: { id: number; onBack: () => void; canPost: boolean; gate: ReactNode }) {
   const now = useNow()
   const [data, setData] = useState<{ thread: ForumThread; posts: ForumPost[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -92,44 +92,52 @@ function Thread({ id, onBack, canPost }: { id: number; onBack: () => void; canPo
     }
   }
 
+  const closed = data ? data.thread.locked || data.thread.board === 'announcements' : false
   return (
-    <section className="tool-card">
-      <button type="button" className="link" onClick={onBack}>
-        Back to the board
+    <>
+      <button type="button" className="link back" onClick={onBack}>
+        Back to {data ? BOARD_INFO[data.thread.board].title : 'the board'}
       </button>
       {error ? <p className="bad">{error}</p> : null}
       {data ? (
         <>
-          <div className="line spread">
-            <h2>{data.thread.title}</h2>
-            {data.thread.status ? <span className={`status-tag ${data.thread.status}`}>{STATUS_LABELS[data.thread.status]}</span> : null}
-          </div>
-          <article className="post first">
+          <article className="tool-card op">
+            <div className="line spread">
+              <h1>{data.thread.title}</h1>
+              {data.thread.status ? <span className={`status-tag ${data.thread.status}`}>{STATUS_LABELS[data.thread.status]}</span> : null}
+            </div>
             <Author name={data.thread.author} staff={data.thread.staff} at={data.thread.createdAt} now={now} />
             <Body text={data.thread.body} />
           </article>
-          {data.posts.map((post) => (
-            <article key={post.id} className="post">
-              <Author name={post.author} staff={post.staff} at={post.createdAt} now={now} />
-              <Body text={post.body} />
-            </article>
-          ))}
-          {data.thread.locked || data.thread.board === 'announcements' ? (
-            <p className="small faint">{data.thread.board === 'announcements' ? 'Replies are off for announcements. Ask in General.' : 'This thread is locked.'}</p>
-          ) : canPost ? (
-            <form className="reply" onSubmit={(event) => void send(event)}>
-              <textarea rows={4} maxLength={5000} value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Write a reply" aria-label="Reply" />
-              <div className="line end">
-                <button type="submit" className="primary" disabled={!reply.trim()}>
-                  Reply
-                </button>
-              </div>
-              {replyError ? <p className="bad small">{replyError}</p> : null}
-            </form>
-          ) : null}
+          <section className="comments">
+            <h2>
+              {data.posts.length} comment{data.posts.length === 1 ? '' : 's'}
+            </h2>
+            {data.posts.map((post) => (
+              <article key={post.id} className="comment">
+                <Author name={post.author} staff={post.staff} at={post.createdAt} now={now} />
+                <Body text={post.body} />
+              </article>
+            ))}
+            {closed ? (
+              <p className="small faint">{data.thread.board === 'announcements' ? 'Comments are off on announcements.' : 'This thread is locked.'}</p>
+            ) : canPost ? (
+              <form className="reply" onSubmit={(event) => void send(event)}>
+                <textarea rows={3} maxLength={5000} value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Write a comment" aria-label="Write a comment" />
+                <div className="line end">
+                  <button type="submit" className="primary" disabled={!reply.trim()}>
+                    Comment
+                  </button>
+                </div>
+                {replyError ? <p className="bad small">{replyError}</p> : null}
+              </form>
+            ) : (
+              gate
+            )}
+          </section>
         </>
       ) : null}
-    </section>
+    </>
   )
 }
 
@@ -146,6 +154,7 @@ function NewThread({ board, onDone }: { board: ForumBoard; onDone: (thread: Foru
   return (
     <form className="tool-card new-thread" onSubmit={(event) => void post(event)}>
       <h2>New thread in {BOARD_INFO[board].title}</h2>
+      <p className="small faint">Start a topic. Others comment under it.</p>
       <label>
         <span className="label">Title</span>
         <input value={title} maxLength={100} onChange={(event) => setTitle(event.target.value)} />
@@ -208,8 +217,7 @@ export function CommunityView({ onAccount }: { onAccount: () => void }) {
       </nav>
       {open !== null ? (
         <>
-          <Thread id={open} canPost={canPost} onBack={() => setOpen(null)} />
-          {!canPost ? <NameGate status={status} refresh={refresh} onAccount={onAccount} action="reply" /> : null}
+          <Thread id={open} canPost={canPost} onBack={() => setOpen(null)} gate={<NameGate status={status} refresh={refresh} onAccount={onAccount} action="comment" />} />
         </>
       ) : writing ? (
         <NewThread
@@ -235,7 +243,7 @@ export function CommunityView({ onAccount }: { onAccount: () => void }) {
               </button>
             ) : null}
           </div>
-          {board !== 'announcements' && !canPost ? <NameGate status={status} refresh={refresh} onAccount={onAccount} action="post" /> : null}
+          {board !== 'announcements' && !canPost ? <NameGate status={status} refresh={refresh} onAccount={onAccount} action="start threads" /> : null}
           {error ? <p className="bad">{error}</p> : null}
           {!list && !error ? <p className="small faint">Loading.</p> : null}
           {list && list.threads.length === 0 ? <p className="small faint">Nothing here yet.</p> : null}
@@ -250,11 +258,13 @@ export function CommunityView({ onAccount }: { onAccount: () => void }) {
                         {thread.locked ? <span className="tag">Locked</span> : null} {thread.title}
                       </b>
                       <span className="small muted block">
-                        {thread.author}
-                        {thread.staff ? ' (developer)' : ''}, {thread.replies} repl{thread.replies === 1 ? 'y' : 'ies'}, last post {timeAgo(new Date(thread.lastPostAt).getTime(), now).toLowerCase()}
+                        {thread.author}, {timeAgo(new Date(thread.lastPostAt).getTime(), now).toLowerCase()}
                       </span>
                     </span>
                     {thread.status ? <span className={`status-tag ${thread.status}`}>{STATUS_LABELS[thread.status]}</span> : null}
+                    <span className="count" title="Comments">
+                      {thread.replies}
+                    </span>
                   </button>
                 </li>
               ))}
@@ -275,7 +285,7 @@ export function CommunityView({ onAccount }: { onAccount: () => void }) {
           ) : null}
         </section>
       )}
-      <p className="small faint">Be decent. Posts are public to everyone who uses TDFW, and the developer removes spam, scams and anything against Torn's rules.</p>
+      <p className="small faint">Posts are public. Spam, scams and rule breaking get removed.</p>
     </>
   )
 }

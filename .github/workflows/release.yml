@@ -70,7 +70,11 @@ jobs:
         shell: pwsh
         run: |
           $link = if ("${{ steps.vt.outputs.analysis }}") { "https://www.virustotal.com/gui/file/${{ steps.sum.outputs.hash }}" } else { '' }
-          $notes = @(
+          $version = (Get-Content apps/desktop/package.json | ConvertFrom-Json).version
+          $changes = "apps/desktop/changes/v$version.md"
+          $notes = @()
+          if (Test-Path $changes) { $notes += "## What's new"; $notes += ""; $notes += Get-Content $changes; $notes += "" }
+          $notes += @(
             "## Download",
             "",
             "**${{ steps.sum.outputs.name }}** for Windows 10 and 11.",
@@ -92,6 +96,8 @@ jobs:
           name: tdfw-windows
           path: |
             apps/desktop/release/*.exe
+            apps/desktop/release/*.blockmap
+            apps/desktop/release/latest.yml
             apps/desktop/release/SHA256SUMS.txt
             release-notes.md
 
@@ -103,4 +109,6 @@ jobs:
           draft: true
           files: |
             apps/desktop/release/*.exe
+            apps/desktop/release/*.blockmap
+            apps/desktop/release/latest.yml
             apps/desktop/release/SHA256SUMS.txt

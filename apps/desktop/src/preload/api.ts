@@ -112,6 +112,8 @@ export interface DesktopApi {
   getUpdate(): Promise<UpdateInfo | null>
   onUpdate(listener: (update: UpdateInfo | null) => void): () => void
   openUpdate(): Promise<void>
+  installUpdate(): Promise<void>
+  onToolsTab(listener: (tab: string) => void): () => void
   getTools(): Promise<ToolsState>
   onTools(listener: (tools: ToolsState) => void): () => void
   listItems(): Promise<Result<ItemInfo[]>>
@@ -140,7 +142,7 @@ export interface DesktopApi {
   forumThread(id: number): Promise<Result<{ thread: ForumThread; posts: ForumPost[] }>>
   forumPost(board: ForumBoard, title: string, body: string): Promise<Result<ForumThread>>
   forumReply(id: number, body: string): Promise<Result<ForumPost>>
-  setForumName(name: string): Promise<Result<null>>
+  linkTornName(): Promise<Result<{ name: string; tornId: number }>>
   workshopList(sort: 'popular' | 'new', query: string): Promise<Result<{ scripts: WorkshopScript[] }>>
   workshopMine(): Promise<Result<{ scripts: OwnScript[] }>>
   workshopGet(id: number): Promise<Result<WorkshopScript & { code: string }>>

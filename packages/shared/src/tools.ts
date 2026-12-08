@@ -600,10 +600,15 @@ export function webAddress(input: string): string | null {
   return `https://www.google.com/search?q=${encodeURIComponent(raw)}`
 }
 
+export type UpdateStage = 'available' | 'downloading' | 'ready' | 'manual' | 'failed'
+
 export interface UpdateInfo {
   version: string
   notes: string[]
   url: string
+  stage: UpdateStage
+  percent: number
+  error: string | null
 }
 
 export function newerVersion(latest: string, current: string): boolean {
@@ -617,7 +622,13 @@ export function newerVersion(latest: string, current: string): boolean {
 }
 
 export function releaseNotes(body: string): string[] {
-  return body
+  const lines = body.split('\n')
+  const start = lines.findIndex((line) => /^#+\s*what'?s new/i.test(line.trim()))
+  if (start === -1) return []
+  const end = lines.findIndex((line, index) => index > start && /^#+\s/.test(line.trim()))
+  return lines
+    .slice(start + 1, end === -1 ? undefined : end)
+    .join('\n')
     .split('\n')
     .map((line) =>
       line
@@ -634,6 +645,7 @@ export function releaseNotes(body: string): string[] {
 
 export interface HireState {
   running: boolean
+  progress: number
   phase: string
   checked: number
   found: HireCandidate[]
@@ -707,4 +719,90 @@ export interface FactionReport {
 export interface Result<T> {
   data: T | null
   error: string | null
+}
+
+export type InGameKind = 'mail' | 'travel' | 'item' | 'company' | 'faction' | 'attack'
+
+export interface InGamePlace {
+  kind: InGameKind
+  itemId: number | null
+  playerId: number | null
+}
+
+function param(text: string, name: string): string | null {
+  const match = new RegExp(`[?&#/]${name}=([^&#/]+)`, 'i').exec(text)
+  return match ? decodeURIComponent(match[1] as string) : null
+}
+
+export function inGamePlace(url: string): InGamePlace | null {
+  const match = /^https:\/\/(?:www\.)?torn\.com\/([^?#]*)(\?[^#]*)?(#.*)?$/i.exec(url)
+  if (!match) return null
+  const path = (match[1] ?? '').toLowerCase()
+  const query = match[2] ?? ''
+  const hash = match[3] ?? ''
+  const sid = (param(query, 'sid') ?? '').toLowerCase()
+  const number = (value: string | null): number | null => (value && /^\d{1,9}$/.test(value) ? Number(value) : null)
+  if (path === 'messages.php' && /p=compose/i.test(hash)) return { kind: 'mail', itemId: null, playerId: number(param(hash, 'XID')) }
+  if ((path === 'page.php' && sid === 'travel') || path === 'travelagency.php') return { kind: 'travel', itemId: null, playerId: null }
+  if (path === 'page.php' && sid === 'itemmarket') {
+    const itemId = number(param(hash, 'itemID'))
+    return itemId ? { kind: 'item', itemId, playerId: null } : null
+  }
+  if (path === 'companies.php') return { kind: 'company', itemId: null, playerId: null }
+  if (path === 'factions.php') return { kind: 'faction', itemId: null, playerId: null }
+  if (path === 'loader.php' && sid === 'attack') return { kind: 'attack', itemId: null, playerId: number(param(query, 'user2ID')) }
+  return null
+}
+
+export function nameFromRecipient(value: string): string {
+  return value.replace(/\s*\[\d+\]\s*$/, '').trim()
+}
+
+export interface InGameMail {
+  templates: MailTemplate[]
+  preset: { templateId: string | null; name: string | null; id: number | null }
+}
+
+export interface InGameTravel {
+  rows: TravelRow[]
+  capacity: number
+  ticket: Ticket
+  error: string | null
+}
+
+export interface InGameItem {
+  item: ItemInfo | null
+  lowest: number | null
+  options: SellOption[]
+  watch: PriceWatch | null
+  error: string | null
+}
+
+export interface InGameCompany {
+  name: string
+  rating: number
+  trend: CompanyTrend
+  advice: Advice[]
+  error: string | null
+}
+
+export interface InGameWar {
+  status: string
+  message: string | null
+  us: { name: string; score: number } | null
+  them: { name: string; score: number } | null
+  endsAt: number | null
+  targets: Array<{ id: number; name: string; level: number; state: string; until: number | null; claimedBy: string | null; mine: boolean }>
+  retals: Array<{ attackerId: number; attackerName: string; victimName: string; until: number }>
+  chain: { current: number; timeoutAt: number | null; nextBonus: number | null } | null
+}
+
+export interface InGameFaction {
+  war: InGameWar | null
+  advice: Advice[]
+  error: string | null
+}
+
+export interface InGameConfig {
+  on: boolean
 }

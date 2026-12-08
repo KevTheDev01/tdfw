@@ -1,7 +1,7 @@
 import { APP, isNewPlayer, type AppPage, type Snapshot, type TornStatus } from '@app/shared'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useActivity, useGame, useHasKey, useNow, useSettings, useSnapshot, useTct, useTornStatus } from '../hooks'
-import { Bell, Building, Chat, Clock, Crosshair, Flag, Globe, Notepad, Person, Puzzle, Search, Sliders, Toolbox } from '../icons'
+import { Bell, Building, Chat, Clock, Crosshair, Flag, Globe, Moon, Notepad, Person, Puzzle, Search, Sliders, Sun, Toolbox } from '../icons'
 import { AccountPanel } from '../panels/Account'
 import { ActivityPanel } from '../panels/Activity'
 import { ApiKeyPanel } from '../panels/ApiKey'
@@ -130,6 +130,13 @@ export function MainView() {
   const [side, setSide] = useState<SideTab | null>(null)
   const [palette, setPalette] = useState(false)
   const [addingReminder, setAddingReminder] = useState(false)
+  const [prefersDark, setPrefersDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-color-scheme: dark)')
+    const change = (): void => setPrefersDark(query.matches)
+    query.addEventListener('change', change)
+    return () => query.removeEventListener('change', change)
+  }, [])
   const [toolsTab, setToolsTab] = useState<'items' | 'travel' | 'hire' | 'mail' | undefined>(undefined)
 
   const unseen = activity.filter((entry) => !entry.seen)
@@ -149,6 +156,9 @@ export function MainView() {
       window.desktop.onPage((next) => {
         setPage(next)
         void window.desktop.takePage()
+      }),
+      window.desktop.onToolsTab((tab) => {
+        if (tab === 'items' || tab === 'travel' || tab === 'hire' || tab === 'mail') setToolsTab(tab)
       }),
       window.desktop.onShortcut((shortcut) => {
         if (shortcut === 'palette') setPalette(true)
@@ -220,6 +230,7 @@ export function MainView() {
   }
 
   const covered = notice !== null || palette
+  const dark = settings.theme === 'dark' || (settings.theme === 'system' && prefersDark)
   const showStarter = snapshot !== null && isNewPlayer(snapshot) && !settings.starterDismissed
 
   return (
@@ -241,6 +252,15 @@ export function MainView() {
           <Search />
           <span>Go to</span>
           <kbd>Ctrl K</kbd>
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+          aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+          onClick={() => void window.desktop.patchSettings({ theme: dark ? 'light' : 'dark' })}
+        >
+          {dark ? <Sun /> : <Moon />}
         </button>
         <button
           type="button"

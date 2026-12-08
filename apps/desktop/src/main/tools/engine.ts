@@ -29,7 +29,7 @@ import type { HofEntry, ToolsTornApi } from './torn'
 
 const ITEMS_MAX_AGE = 12 * 60 * 60 * 1000
 const STOCK_MAX_AGE = 4 * 60 * 1000
-const PACE_MS = 1300
+const PACE_MS = 900
 const HIRE_CHECKS = 60
 
 export interface ToolAlert {
@@ -48,6 +48,7 @@ export interface ToolsDeps {
   saveItems: (cache: { at: number; items: ItemInfo[] }) => Promise<void>
   onAlert: (alert: ToolAlert) => void
   onHire: (state: HireState) => void
+  onHireDone: (found: number) => void
   playerId: () => number | null
   now?: () => number
   sleep?: (ms: number) => Promise<void>
@@ -72,7 +73,7 @@ export class ToolsEngine {
   private timers: Array<ReturnType<typeof setInterval>> = []
   private lastAbroad: string | null = null
   private tripFor: number | null = null
-  private hire: HireState = { running: false, phase: '', checked: 0, found: [], error: null, finishedAt: null }
+  private hire: HireState = { running: false, progress: 0, phase: '', checked: 0, found: [], error: null, finishedAt: null }
   private hireStop = false
   private company: CompanyReport | null = null
   private faction: FactionReport | null = null
@@ -280,10 +281,13 @@ export class ToolsEngine {
       return
     }
     this.hireStop = false
-    this.setHire({ running: true, phase: 'Finding where those stats start on the work stats leaderboard', checked: 0, found: [], error: null, finishedAt: null })
+    this.setHire({ running: true, progress: 0.02, phase: 'Finding your stat range on the leaderboard', checked: 0, found: [], error: null, finishedAt: null })
     try {
+      let lookups = 0
       const page = async (offset: number): Promise<HofEntry[]> => {
         const entries = await api.hof(offset)
+        lookups += 1
+        if (this.hire.progress < 0.3) this.setHire({ progress: Math.min(0.3, 0.02 + lookups * 0.015) })
         await this.sleep(PACE_MS)
         return entries
       }
@@ -301,7 +305,7 @@ export class ToolsEngine {
         if (entries.length > 0 && (entries[entries.length - 1] as HofEntry).workstats > filter.maxStats) low = middle
         else high = middle
       }
-      this.setHire({ phase: 'Picking active players in your range' })
+      this.setHire({ phase: 'Picking active players in your range', progress: Math.max(this.hire.progress, 0.3) })
       const now = this.now()
       const pool: HofEntry[] = []
       let offset = low
@@ -313,7 +317,8 @@ export class ToolsEngine {
         offset += 100
       }
       pool.sort((a, b) => b.lastActionAt - a.lastActionAt)
-      this.setHire({ phase: `Checking jobs for up to ${Math.min(HIRE_CHECKS, pool.length)} players` })
+      const total = Math.min(HIRE_CHECKS, pool.length)
+      this.setHire({ phase: `Checking jobs for ${total} active players`, progress: 0.4 })
       const found: HireCandidate[] = []
       let checked = 0
       for (const entry of pool.slice(0, HIRE_CHECKS)) {
@@ -323,14 +328,15 @@ export class ToolsEngine {
           checked += 1
           if (jobOk(job, filter.jobless)) {
             found.push({ ...entry, job })
-            this.setHire({ found: [...found], checked })
-          } else this.setHire({ checked })
+            this.setHire({ found: [...found], checked, progress: 0.4 + (checked / Math.max(1, total)) * 0.6 })
+          } else this.setHire({ checked, progress: 0.4 + (checked / Math.max(1, total)) * 0.6 })
         } catch (error) {
           if (error instanceof TornApiError && error.code === 5) await this.sleep(10_000)
         }
         await this.sleep(PACE_MS)
       }
-      this.setHire({ running: false, phase: this.hireStop ? 'Stopped' : found.length > 0 ? 'Done' : 'Done. Nobody fitted, so try a wider range or more days.', finishedAt: this.now() })
+      this.setHire({ running: false, progress: 1, phase: this.hireStop ? 'Stopped' : found.length > 0 ? 'Done' : 'Done. Nobody fitted, so try a wider range, more days or Anyone.', finishedAt: this.now() })
+      if (!this.hireStop) this.deps.onHireDone(found.length)
     } catch (error) {
       this.setHire({ running: false, error: message(error), finishedAt: this.now() })
     }

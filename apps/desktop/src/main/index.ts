@@ -50,7 +50,12 @@ import {
   webAddress,
   type WebAction,
   type Ticket,
-  type CountryCode
+  type CountryCode,
+  type InGameWar,
+  sellOptions,
+  sortTargets,
+  travelRows,
+  warEta
 } from '@app/shared'
 import {
   app,
@@ -81,7 +86,7 @@ import { installable } from './scripts'
 import { ToolsEngine, message as toolMessage } from './tools/engine'
 import { cleanHireFilter, cleanTemplate, loadScripts, loadTools, retitleSite, saveScripts, saveTools, visitSite } from './tools/store'
 import { ToolsTornApi } from './tools/torn'
-import { latestRelease } from './update'
+import { createUpdater } from './update'
 import { readJson, writeJson } from './store/file'
 import { Poller } from './poller'
 import { arm, cleanDraft, createReminder, dueReminders, markFired } from './reminders/schedule'
@@ -265,7 +270,6 @@ function stepZoom(direction: 1 | -1): number | null {
 let onZoom = (_zoom: number | null): void => undefined
 let tools: ToolsState
 let scripts: InstalledScript[] = []
-let update: UpdateInfo | null = null
 let toolsTimer: ReturnType<typeof setTimeout> | null = null
 let toolsPath = ''
 let scriptsPath = ''
@@ -309,6 +313,7 @@ const game = createGame({
   zoom: () => settings.zoom,
   onState: (state) => windows.main?.webContents.send('game', state),
   scripts: () => scripts,
+  preload: join(__dirname, '../preload/game.js'),
   onExternal: (url) => openWeb(url),
   onShortcut: (shortcut: Shortcut) => {
     if (shortcut === 'zoom-in') return onZoom(stepZoom(1))
@@ -369,6 +374,7 @@ async function start(): Promise<void> {
   tools = await loadTools(toolsPath)
   scripts = await loadScripts(scriptsPath)
   applyLoginItem(settings.launchAtLogin)
+  nativeTheme.themeSource = settings.theme
 
   const secrets = new SecretStore(join(dataDir, 'secrets.bin'), {
     available: () => safeStorage.isEncryptionAvailable(),
@@ -523,7 +529,9 @@ async function start(): Promise<void> {
     key: () => secrets.get('apiKey'),
     room: createRoomClient(() => SERVER_URL),
     joined: () => settings.warJoined,
-    onState: (state) => broadcast('war', state),
+    onState: (state) => {
+      broadcast('war', state)
+    },
     onAlert: (alert) => {
       const setting = settings.alerts[alert.kind]
       if (!setting.on) return
@@ -553,6 +561,7 @@ async function start(): Promise<void> {
       deliver({ kind: alert.kind, title: alert.title, body: alert.body, sticky: setting.sticky, sound: setting.sound, link: alert.link })
     },
     onHire: (state: HireState) => broadcast('hire', state),
+    onHireDone: (found) => deliver({ kind: 'tool', title: 'Employee search finished', body: found > 0 ? `Found ${found} player${found === 1 ? '' : 's'} who fit. Open Tools, Hire to see them.` : 'Nobody fitted this time. Try a wider range.', sticky: false, sound: 'chime', link: null }),
     playerId: () => poller.latest?.playerId ?? (tornStatus.state === 'ok' ? tornStatus.id : null)
   })
 
@@ -568,12 +577,14 @@ async function start(): Promise<void> {
     return typeof raw === 'number' && Number.isInteger(raw) && raw > 0 && raw < 100_000_000 ? raw : null
   }
 
-  async function checkUpdate(): Promise<void> {
-    const found = await latestRelease(app.getVersion()).catch(() => null)
-    if (found?.version === update?.version) return
-    update = found
-    broadcast('update', update)
-  }
+  const updater = createUpdater({
+    current: app.getVersion(),
+    packaged: app.isPackaged,
+    onChange: (next: UpdateInfo | null) => broadcast('update', next),
+    beforeInstall: () => {
+      quitting = true
+    }
+  })
 
   function cleanTargetId(raw: unknown): number | null {
     return typeof raw === 'number' && Number.isInteger(raw) && raw > 0 && raw < 100_000_000 ? raw : null
@@ -667,6 +678,8 @@ async function start(): Promise<void> {
     if (patch.launchAtLogin !== undefined) applyLoginItem(patch.launchAtLogin)
     const next = await updateSettings({ ...settings, ...patch })
     if (patch.zoom !== undefined) game.refreshZoom()
+    if (patch.theme !== undefined) nativeTheme.themeSource = patch.theme
+    if (patch.inGame !== undefined) game.reload()
     return next
   })
   ipcMain.handle('settings:setAllAlerts', (_event, raw: unknown) => {
@@ -827,10 +840,11 @@ async function start(): Promise<void> {
   })
   ipcMain.handle('war:report', () => war.report())
 
-  ipcMain.handle('update:get', () => update)
+  ipcMain.handle('update:get', () => updater.current)
   ipcMain.handle('update:open', () => {
-    if (update) void shell.openExternal(update.url)
+    if (updater.current) void shell.openExternal(updater.current.url)
   })
+  ipcMain.handle('update:install', () => updater.install())
   ipcMain.handle('tools:get', () => tools)
   ipcMain.handle('items:list', () => guard(() => toolsEngine.itemList()))
   ipcMain.handle('items:quote', (_event, id: unknown) => {
@@ -890,6 +904,116 @@ async function start(): Promise<void> {
     return null
   })
   ipcMain.handle('template:remove', (_event, id: unknown) => setTools({ templates: tools.templates.filter((item) => item.id !== id) }))
+  let mailPreset: { templateId: string | null; name: string | null; id: number | null } = { templateId: null, name: null, id: null }
+  const quotes = new Map<number, { at: number; quote: Awaited<ReturnType<typeof toolsEngine.quote>> }>()
+
+  function fromGame(event: Electron.IpcMainInvokeEvent): boolean {
+    return game.isGame(event.sender)
+  }
+
+  function inGameWar(meId: number | null): InGameWar | null {
+    const state = war.current
+    if (!state.war) return null
+    const now = Date.now()
+    const claims = new Map(state.claims.map((claim) => [claim.targetId, claim]))
+    const eta = warEta(state.war, now, state.leadPerHour)
+    return {
+      status: state.status,
+      message: state.message,
+      us: { name: state.war.us.name, score: state.war.us.score },
+      them: { name: state.war.them.name, score: state.war.them.score },
+      endsAt: eta.endsAt,
+      targets: sortTargets(state.targets, now).map((target) => {
+        const claim = claims.get(target.id)
+        return { id: target.id, name: target.name, level: target.level, state: target.state, until: target.until, claimedBy: claim ? claim.byName : null, mine: claim !== undefined && claim.byId === meId }
+      }),
+      retals: state.retals.map((retal) => ({ attackerId: retal.attackerId, attackerName: retal.attackerName, victimName: retal.victimName, until: retal.until })),
+      chain: state.chain
+    }
+  }
+
+  ipcMain.handle('ingame:config', (event) => (fromGame(event) ? { on: settings.inGame } : { on: false }))
+  ipcMain.handle('ingame:open', (event, page: unknown) => {
+    if (!fromGame(event)) return
+    const tabs: Record<string, AppPage> = { mail: 'tools', travel: 'tools', hire: 'tools', company: 'company', faction: 'faction', war: 'war' }
+    const target = typeof page === 'string' ? tabs[page] : undefined
+    if (!target) return
+    if (target === 'tools') windows.main?.webContents.send('tools-tab', page)
+    openPage(target)
+  })
+  ipcMain.handle('ingame:copy', (event, text: unknown) => {
+    if (fromGame(event) && typeof text === 'string') clipboard.writeText(text.slice(0, 20_000))
+  })
+  ipcMain.handle('ingame:mail', (event, playerId: unknown) => {
+    if (!fromGame(event)) return { templates: [], preset: mailPreset }
+    const preset = mailPreset.id !== null && mailPreset.id === playerId ? mailPreset : { templateId: mailPreset.templateId, name: null, id: null }
+    return { templates: tools.templates, preset }
+  })
+  ipcMain.handle('ingame:travel', async (event) => {
+    if (!fromGame(event)) return { rows: [], capacity: 0, ticket: 'standard', error: null }
+    try {
+      const [stock, items] = await Promise.all([toolsEngine.stocks(), toolsEngine.itemMap()])
+      const capacity = tools.capacity ?? 5
+      const rows = travelRows(stock, items, capacity, tools.ticket, Date.now()).filter((row) => row.stockOnLanding > 0 && row.profitEach > 0).slice(0, 6)
+      return { rows, capacity, ticket: tools.ticket, error: null }
+    } catch (error) {
+      return { rows: [], capacity: 0, ticket: tools.ticket, error: error instanceof Error ? error.message : 'Could not load travel stock.' }
+    }
+  })
+  ipcMain.handle('ingame:item', async (event, id: unknown) => {
+    const itemId = cleanId(id)
+    if (!fromGame(event) || !itemId) return { item: null, lowest: null, options: [], watch: null, error: null }
+    try {
+      const item = (await toolsEngine.itemMap()).get(itemId) ?? null
+      if (!item) return { item: null, lowest: null, options: [], watch: null, error: null }
+      let cached = quotes.get(itemId)
+      if (!cached || Date.now() - cached.at > 120_000) {
+        cached = { at: Date.now(), quote: await toolsEngine.quote(itemId) }
+        quotes.set(itemId, cached)
+      }
+      return { item, lowest: cached.quote.listings[0]?.price ?? null, options: sellOptions(item, cached.quote), watch: tools.watches.find((watch) => watch.itemId === itemId) ?? null, error: null }
+    } catch (error) {
+      return { item: null, lowest: null, options: [], watch: null, error: toolMessage(error) }
+    }
+  })
+  ipcMain.handle('ingame:watch', async (event, id: unknown, price: unknown) => {
+    const itemId = cleanId(id)
+    if (!fromGame(event) || !itemId || typeof price !== 'number' || !Number.isInteger(price) || price <= 0 || price >= 1e13) return 'Enter a price.'
+    if (tools.watches.length >= PRICE_WATCH_LIMIT && !tools.watches.some((watch) => watch.itemId === itemId)) return `You already watch ${PRICE_WATCH_LIMIT} items. Remove one in TDFW first.`
+    const name = (await toolsEngine.itemMap().catch(() => new Map())).get(itemId)?.name ?? `Item ${itemId}`
+    setTools({ watches: [...tools.watches.filter((watch) => watch.itemId !== itemId), { itemId, name, price, direction: 'below', lastPrice: null, checkedAt: null, alertedAt: null }] })
+    return null
+  })
+  ipcMain.handle('ingame:company', async (event) => {
+    if (!fromGame(event)) return { name: '', rating: 0, trend: 'unknown', advice: [], error: 'Not available.' }
+    try {
+      const report = await toolsEngine.companyReport(false)
+      return { name: report.company.name, rating: report.company.rating, trend: report.outlook.trend, advice: report.advice.slice(0, 4), error: null }
+    } catch (error) {
+      return { name: '', rating: 0, trend: 'unknown', advice: [], error: error instanceof Error && !('code' in error) ? error.message : toolMessage(error) }
+    }
+  })
+  ipcMain.handle('ingame:faction', async (event, attackOnly: unknown) => {
+    if (!fromGame(event)) return { war: null, advice: [], error: null }
+    const meId = poller.latest?.playerId ?? (tornStatus.state === 'ok' ? tornStatus.id : null)
+    const warView = inGameWar(meId)
+    if (warView || attackOnly === true) return { war: warView, advice: [], error: null }
+    try {
+      const report = await toolsEngine.factionReport(false)
+      return { war: null, advice: report.advice.slice(0, 4), error: null }
+    } catch (error) {
+      return { war: null, advice: [], error: error instanceof Error && !('code' in error) ? error.message : toolMessage(error) }
+    }
+  })
+  ipcMain.handle('ingame:claim', (event, id: unknown) => {
+    const targetId = cleanId(id)
+    return fromGame(event) && targetId ? war.claim(targetId) : null
+  })
+  ipcMain.handle('ingame:release', (event, id: unknown) => {
+    const targetId = cleanId(id)
+    return fromGame(event) && targetId ? war.release(targetId) : null
+  })
+
   ipcMain.handle('mail:compose', (_event, raw: unknown) => {
     const source = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
     const template = tools.templates.find((item) => item.id === source.templateId)
@@ -897,6 +1021,7 @@ async function start(): Promise<void> {
     const name = typeof source.name === 'string' ? source.name.replace(/[^\w -]/g, '').slice(0, 40) : ''
     if (!template || !playerId || !name) return 'Pick a template and a player.'
     clipboard.writeText(fillTemplate(template.body, { name, id: playerId }))
+    mailPreset = { templateId: template.id, name, id: playerId }
     openLink(composeUrl(playerId))
     return null
   })
@@ -936,9 +1061,11 @@ async function start(): Promise<void> {
     if (!threadId || typeof body !== 'string') return { data: null, error: 'Write a reply first.' }
     return account.call('POST', `/forum/thread/${threadId}/reply`, { body: body.slice(0, 5000) }, true)
   })
-  ipcMain.handle('account:name', (_event, name: unknown) =>
-    typeof name === 'string' ? account.call('PUT', '/me/name', { name: name.slice(0, 40) }, true) : { data: null, error: 'Pick a name.' }
-  )
+  ipcMain.handle('account:torn', async () => {
+    const key = await secrets.get('apiKey')
+    if (!key) return { data: null, error: 'Add your Torn API key in Account first.' }
+    return account.call('POST', '/me/torn', { key }, true)
+  })
   ipcMain.handle('workshop:list', (_event, sort: unknown, query: unknown) => {
     const order = sort === 'new' ? 'new' : 'popular'
     const q = typeof query === 'string' ? query.slice(0, 60) : ''
@@ -1055,8 +1182,8 @@ async function start(): Promise<void> {
   setTimeout(() => void checkFeed().catch((error) => console.error(error)), 5_000)
   setInterval(() => void checkFeed().catch((error) => console.error(error)), FEED_CHECK_MINUTES * 60_000)
   if (app.isPackaged) {
-    setTimeout(() => void checkUpdate(), 30_000)
-    setInterval(() => void checkUpdate(), 6 * 60 * 60 * 1000)
+    setTimeout(() => void updater.check(), 30_000)
+    setInterval(() => void updater.check(), 3 * 60 * 60 * 1000)
   }
   if (process.platform === 'win32') {
     const extra = app.isPackaged ? [] : [`"${app.getAppPath()}"`]

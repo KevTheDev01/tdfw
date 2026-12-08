@@ -312,6 +312,18 @@ export function SettingsView() {
         </section>
         <section className="group">
           <h2>{APP.name}</h2>
+          <Row title="Look" help="Light, dark, or match Windows.">
+            <div className="seg">
+              {(['system', 'light', 'dark'] as const).map((theme) => (
+                <button type="button" key={theme} aria-pressed={settings.theme === theme} onClick={() => void window.desktop.patchSettings({ theme })}>
+                  {theme === 'system' ? 'Windows' : theme === 'light' ? 'Light' : 'Dark'}
+                </button>
+              ))}
+            </div>
+          </Row>
+          <Row title="TDFW panels inside Torn" help="Mail templates on the compose page, best runs on the travel page, prices on the Item Market, war and faction checks on faction pages.">
+            <input type="checkbox" aria-label="TDFW panels inside Torn" checked={settings.inGame} onChange={(event) => void window.desktop.patchSettings({ inGame: event.target.checked })} />
+          </Row>
           <Row title={`Start ${APP.name} with Windows`} help="It opens quietly in the tray, so alerts keep working.">
             <input
               type="checkbox"

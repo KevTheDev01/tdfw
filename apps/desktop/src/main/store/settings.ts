@@ -16,7 +16,9 @@ import {
   type GeneralPatch,
   type PollSeconds,
   type QuietHours,
-  type Sound
+  type Sound,
+  THEMES,
+  type Theme
 } from '@app/shared'
 import { parseTime } from '../time'
 import { cleanLink } from '../torn/urls'
@@ -59,7 +61,9 @@ export function mergeSettings(raw: unknown): AppSettings {
     bookmarks: cleanBookmarks(source.bookmarks) ?? DEFAULT_BOOKMARKS.map((bookmark) => ({ ...bookmark })),
     showBookmarks: source.showBookmarks !== false,
     zoom: cleanZoom(source.zoom),
-    warJoined: source.warJoined === true
+    warJoined: source.warJoined === true,
+    theme: THEMES.includes(source.theme as Theme) ? (source.theme as Theme) : 'system',
+    inGame: source.inGame !== false
   }
 }
 
@@ -116,6 +120,8 @@ export function cleanGeneralPatch(raw: unknown): GeneralPatch {
   if (bookmarks) patch.bookmarks = bookmarks
   if (typeof raw.showBookmarks === 'boolean') patch.showBookmarks = raw.showBookmarks
   if (raw.zoom === null || cleanZoom(raw.zoom) !== null) patch.zoom = cleanZoom(raw.zoom)
+  if (THEMES.includes(raw.theme as Theme)) patch.theme = raw.theme as Theme
+  if (typeof raw.inGame === 'boolean') patch.inGame = raw.inGame
   return patch
 }
 

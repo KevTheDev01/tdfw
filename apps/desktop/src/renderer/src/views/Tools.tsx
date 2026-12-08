@@ -586,10 +586,7 @@ function Hire({ tools, onMail }: { tools: ToolsState; onMail: (player: { id: num
     <>
       <section className="tool-card">
         <h2>Find employees</h2>
-        <p className="small muted">
-          Searches Torn's work stats leaderboard for active players in your range, then checks who has no job. It paces itself to about 45 calls a
-          minute so your other alerts keep working.
-        </p>
+        <p className="small muted">Active players in your work stats range who are free to hire. Runs in the background, and TDFW tells you when it is done.</p>
         <form
           className="hire-form"
           onSubmit={(event) => {
@@ -638,10 +635,17 @@ function Hire({ tools, onMail }: { tools: ToolsState; onMail: (player: { id: num
           )}
         </form>
         {hire.phase ? (
-          <p className="small muted">
-            {hire.phase}
-            {hire.checked > 0 ? `. Checked ${hire.checked}, found ${hire.found.length}.` : ''}
-          </p>
+          <div className="progress-line">
+            {hire.running ? (
+              <span className="progress" role="progressbar" aria-valuenow={Math.round(hire.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+                <span style={{ width: `${Math.round(hire.progress * 100)}%` }} />
+              </span>
+            ) : null}
+            <span className="small muted">
+              {hire.phase}
+              {hire.checked > 0 ? `. ${hire.found.length} found so far.` : ''}
+            </span>
+          </div>
         ) : null}
         {hire.error ? <p className="bad small">{hire.error}</p> : null}
       </section>
@@ -722,7 +726,7 @@ function Mail({ tools, player, onPlayer }: { tools: ToolsState; player: { id: nu
   async function send(event: FormEvent): Promise<void> {
     event.preventDefault()
     const problem = await window.desktop.composeMail({ templateId: chosen, playerId: Number(id), name: name.trim() })
-    setSent(problem ?? `Message copied. Torn's mail page is open for ${name.trim()}: paste it in and press Send.`)
+    setSent(problem ?? `Torn's mail page is open for ${name.trim()}. Press Fill in on the TDFW bar.`)
     if (!problem) onPlayer(null)
   }
 
@@ -732,10 +736,7 @@ function Mail({ tools, player, onPlayer }: { tools: ToolsState; player: { id: nu
     <>
       <section className="tool-card">
         <h2>Send a mail</h2>
-        <p className="small muted">
-          Pick a template and a player. {`{Username}`} and {`{ID}`} fill in by themselves. TDFW copies the message and opens Torn's mail page for that
-          player, then you paste and press Send yourself.
-        </p>
+        <p className="small muted">Opens Torn's mail page for that player with a TDFW bar on it. Press Fill in, check it, then Send.</p>
         <form className="line" onSubmit={(event) => void send(event)}>
           <label className="grow">
             <span className="label">Template</span>
@@ -756,7 +757,7 @@ function Mail({ tools, player, onPlayer }: { tools: ToolsState; player: { id: nu
             <input className="qty" inputMode="numeric" value={id} onChange={(event) => setId(event.target.value.replace(/[^0-9]/g, ''))} />
           </label>
           <button type="submit" className="primary" disabled={!template || !name.trim() || !id}>
-            Copy and open mail
+            Open in Torn
           </button>
         </form>
         {template ? (

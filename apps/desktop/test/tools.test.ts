@@ -294,12 +294,13 @@ describe('updates', () => {
   })
 
   it('turns release notes into a clean update log', () => {
-    expect(releaseNotes('## What is new\n- War Room\n- [Tools](https://x) page\nSHA256: abc\nVirusTotal scan: https://virustotal.com')).toEqual(['What is new', 'War Room', 'Tools page'])
+    expect(releaseNotes("## What's new\n- War Room\n- [Tools](https://x) page\n\n## Download\nSHA256: abc")).toEqual(['War Room', 'Tools page'])
+    expect(releaseNotes('## Download\nSHA-256: abc')).toEqual([])
   })
 
   it('only offers newer, published releases', async () => {
     const reply = (body: unknown) => (async () => new Response(JSON.stringify(body))) as unknown as typeof fetch
-    expect(await latestRelease('0.1.1', reply({ tag_name: 'v0.2.0', body: '- New', html_url: 'https://github.com/KevTheDev01/tdfw/releases/tag/v0.2.0' }))).toEqual({
+    expect(await latestRelease('0.1.1', reply({ tag_name: 'v0.2.0', body: "## What's new\n- New", html_url: 'https://github.com/KevTheDev01/tdfw/releases/tag/v0.2.0' }))).toEqual({
       version: '0.2.0',
       notes: ['New'],
       url: 'https://github.com/KevTheDev01/tdfw/releases/tag/v0.2.0'
@@ -307,5 +308,22 @@ describe('updates', () => {
     expect(await latestRelease('0.2.0', reply({ tag_name: 'v0.2.0', body: '' }))).toBeNull()
     expect(await latestRelease('0.1.0', reply({ tag_name: 'v0.2.0', draft: true }))).toBeNull()
     expect((await latestRelease('0.1.0', reply({ tag_name: 'v0.2.0', html_url: 'https://evil.example' })))?.url).toBe('https://github.com/KevTheDev01/tdfw/releases/latest')
+  })
+})
+
+describe('in-game panels', () => {
+  it('knows which Torn page wants which panel', async () => {
+    const { inGamePlace, nameFromRecipient } = await import('@app/shared')
+    expect(inGamePlace('https://www.torn.com/messages.php#/p=compose&XID=123')).toEqual({ kind: 'mail', itemId: null, playerId: 123 })
+    expect(inGamePlace('https://www.torn.com/messages.php#/p=inbox')).toBeNull()
+    expect(inGamePlace('https://www.torn.com/page.php?sid=travel')?.kind).toBe('travel')
+    expect(inGamePlace('https://www.torn.com/page.php?sid=ItemMarket#/market/view=search&itemID=206')).toEqual({ kind: 'item', itemId: 206, playerId: null })
+    expect(inGamePlace('https://www.torn.com/page.php?sid=ItemMarket#/market/view=category')).toBeNull()
+    expect(inGamePlace('https://www.torn.com/companies.php')?.kind).toBe('company')
+    expect(inGamePlace('https://www.torn.com/factions.php?step=your#/war/rank')?.kind).toBe('faction')
+    expect(inGamePlace('https://www.torn.com/loader.php?sid=attack&user2ID=42')).toEqual({ kind: 'attack', itemId: null, playerId: 42 })
+    expect(inGamePlace('https://www.torn.com/gym.php')).toBeNull()
+    expect(inGamePlace('https://evil.example/messages.php#/p=compose')).toBeNull()
+    expect(nameFromRecipient('TigerrSharky [123] ')).toBe('TigerrSharky')
   })
 })

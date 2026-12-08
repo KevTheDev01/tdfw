@@ -20,14 +20,31 @@ export function Banners() {
 
   return (
     <>
-      {update && hidden !== update.version ? (
+      {update && (hidden !== update.version || update.stage === 'ready') ? (
         <section className="banner update" aria-live="polite">
           <div className="banner-head">
             <b className="grow">There's a new version of {APP.name}! Please update.</b>
             <span className="small">Version {update.version}</span>
-            <button type="button" className="primary" onClick={() => void window.desktop.openUpdate()}>
-              Download
-            </button>
+            {update.stage === 'available' ? (
+              <button type="button" className="primary" onClick={() => void window.desktop.installUpdate()}>
+                Update now
+              </button>
+            ) : null}
+            {update.stage === 'downloading' ? (
+              <span className="update-progress" aria-label={`Downloading, ${update.percent}%`}>
+                <span style={{ width: `${update.percent}%` }} />
+              </span>
+            ) : null}
+            {update.stage === 'ready' ? (
+              <button type="button" className="primary" onClick={() => void window.desktop.installUpdate()}>
+                Restart to update
+              </button>
+            ) : null}
+            {update.stage === 'manual' || update.stage === 'failed' ? (
+              <button type="button" className="primary" onClick={() => void window.desktop.openUpdate()}>
+                Download
+              </button>
+            ) : null}
             {update.notes.length > 0 ? (
               <button type="button" className="chip" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
                 {open ? 'Hide update log' : 'Update log'}
@@ -37,6 +54,8 @@ export function Banners() {
               Later
             </button>
           </div>
+          {update.stage === 'failed' && update.error ? <p className="small">The update could not download ({update.error}). Download it from GitHub instead.</p> : null}
+          {update.stage === 'ready' ? <p className="small">Downloaded. TDFW closes, installs the update and opens again by itself, keeping your settings.</p> : null}
           {open ? (
             <ul className="banner-log">
               {update.notes.map((line, index) => (

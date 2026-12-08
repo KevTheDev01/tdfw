@@ -1699,7 +1699,7 @@ button.chip.on {
 
 .hire-form {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 10px;
   align-items: end;
 }
@@ -2010,4 +2010,84 @@ div.banner-log {
   .rates {
     grid-template-columns: repeat(3, 1fr);
   }
+}
+
+.update-progress {
+  width: 160px;
+  height: 8px;
+  background: var(--track);
+}
+
+.update-progress span {
+  display: block;
+  height: 100%;
+  background: var(--green);
+  transition: width 0.3s;
+}
+
+.hire-form label,
+.hire-form select,
+.hire-form input,
+.tool-card select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hire-form select,
+.hire-form input {
+  width: 100%;
+}
+
+.progress-line {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.progress {
+  display: block;
+  height: 8px;
+  background: var(--track);
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--green);
+  transition: width 0.4s;
+}
+
+button.link.back {
+  align-self: flex-start;
+}
+
+.tool-card.op h1 {
+  margin: 0;
+}
+
+.comments {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.comments h2 {
+  margin: 8px 0 0;
+}
+
+.comment {
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.threads .count {
+  flex: 0 0 auto;
+  min-width: 34px;
+  padding: 2px 8px;
+  text-align: center;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }

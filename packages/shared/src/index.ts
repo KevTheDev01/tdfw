@@ -384,7 +384,7 @@ export interface AlertEvent {
   target: TornPage | null
 }
 
-export type ActivityKind = AlertId | 'reminder' | 'catch_up' | 'premium' | 'announcement' | 'test'
+export type ActivityKind = AlertId | 'reminder' | 'catch_up' | 'premium' | 'announcement' | 'test' | 'tool'
 
 export interface ActivityEntry {
   id: string
@@ -417,7 +417,13 @@ export interface AppSettings {
   showBookmarks: boolean
   zoom: number | null
   warJoined: boolean
+  theme: Theme
+  inGame: boolean
 }
+
+export const THEMES = ['system', 'light', 'dark'] as const
+
+export type Theme = (typeof THEMES)[number]
 
 export type GeneralPatch = Partial<
   Pick<
@@ -432,6 +438,8 @@ export type GeneralPatch = Partial<
     | 'bookmarks'
     | 'showBookmarks'
     | 'zoom'
+    | 'theme'
+    | 'inGame'
   >
 >
 
