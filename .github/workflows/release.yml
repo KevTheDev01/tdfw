@@ -5,6 +5,10 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      server_url:
+        description: Account server address
+        required: false
 
 permissions:
   contents: write
@@ -38,7 +42,7 @@ jobs:
       - name: Build the installer
         working-directory: apps/desktop
         env:
-          MAIN_VITE_SERVER_URL: ${{ vars.SERVER_URL }}
+          MAIN_VITE_SERVER_URL: ${{ inputs.server_url || vars.SERVER_URL }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
           npx electron-vite build

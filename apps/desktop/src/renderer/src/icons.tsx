@@ -89,3 +89,49 @@ export const Search = () => (
     <path d="m15.5 15.5 4 4" />
   </Icon>
 )
+
+export const Crosshair = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="7.5" />
+    <path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5" />
+  </Icon>
+)
+
+export const Globe = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M3.5 12h17M12 3.5c2.4 2.4 3.5 5.3 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.3-3.5-8.5s1.1-6.1 3.5-8.5" />
+  </Icon>
+)
+
+export const Toolbox = () => (
+  <Icon>
+    <rect x="3.5" y="8" width="17" height="11.5" />
+    <path d="M9 8V5.5h6V8M3.5 13h17M10.5 13v2h3v-2" />
+  </Icon>
+)
+
+export const Flag = () => (
+  <Icon>
+    <path d="M5.5 21V4M5.5 4.5h11l-2.2 4 2.2 4h-11" />
+  </Icon>
+)
+
+export const Building = () => (
+  <Icon>
+    <path d="M4.5 20.5V5.5l8-2v17M12.5 9.5h7v11M3 20.5h18M7.5 8.5h2M7.5 12h2M7.5 15.5h2M15 13h2M15 16.5h2" />
+  </Icon>
+)
+
+export const Chat = () => (
+  <Icon>
+    <path d="M4 5.5h16v10.5H10l-4.5 3.5V16H4z" />
+    <path d="M8 9.5h8M8 12.5h5" />
+  </Icon>
+)
+
+export const Puzzle = () => (
+  <Icon>
+    <path d="M5 7.5h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4h-4a2 2 0 1 0-4 0H5v-4a2 2 0 1 0 0-4z" />
+  </Icon>
+)

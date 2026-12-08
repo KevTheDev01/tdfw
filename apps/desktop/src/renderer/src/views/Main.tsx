@@ -1,7 +1,7 @@
 import { APP, isNewPlayer, type AppPage, type Snapshot, type TornStatus } from '@app/shared'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useActivity, useFeed, useGame, useHasKey, useNow, useSettings, useSnapshot, useTct, useTornStatus } from '../hooks'
-import { Bell, Clock, Notepad, Person, Search, Sliders } from '../icons'
+import { useActivity, useGame, useHasKey, useNow, useSettings, useSnapshot, useTct, useTornStatus } from '../hooks'
+import { Bell, Building, Chat, Clock, Crosshair, Flag, Globe, Notepad, Person, Puzzle, Search, Sliders, Toolbox } from '../icons'
 import { AccountPanel } from '../panels/Account'
 import { ActivityPanel } from '../panels/Activity'
 import { ApiKeyPanel } from '../panels/ApiKey'
@@ -11,21 +11,45 @@ import { BARS, Mark, timers } from '../parts'
 import { Bookmarks, GameControls, GameView } from './Game'
 import { Notice } from './Notice'
 import { Palette, paletteItems } from './Palette'
-import { Posts } from './Posts'
+import { Banners } from './Banners'
+import { BrowserView } from './Browser'
+import { CommunityView } from './Community'
+import { CompanyView } from './Company'
+import { FactionView } from './Faction'
+import { ToolsView } from './Tools'
+import { WorkshopView } from './Workshop'
 import { SettingsView } from './Settings'
 import { Setup } from './Setup'
+import { WarView } from './War'
 import { SidePanel, type SideTab } from './Side'
 
 const RAIL: Array<{ page: AppPage; label: string; icon: ReactNode }> = [
   { page: 'torn', label: 'Torn', icon: <Mark size={22} /> },
+  { page: 'browser', label: 'Browser', icon: <Globe /> },
+  { page: 'tools', label: 'Tools', icon: <Toolbox /> },
+  { page: 'war', label: 'War', icon: <Crosshair /> },
+  { page: 'faction', label: 'Faction', icon: <Flag /> },
+  { page: 'company', label: 'Company', icon: <Building /> },
+  { page: 'community', label: 'Community', icon: <Chat /> },
+  { page: 'workshop', label: 'Workshop', icon: <Puzzle /> },
   { page: 'alerts', label: 'Alerts', icon: <Bell /> },
-  { page: 'reminders', label: 'Reminders', icon: <Clock /> },
+  { page: 'reminders', label: 'Reminders', icon: <Clock /> }
+]
+
+const RAIL_BOTTOM: Array<{ page: AppPage; label: string; icon: ReactNode }> = [
   { page: 'account', label: 'Account', icon: <Person /> },
   { page: 'settings', label: 'Settings', icon: <Sliders /> }
 ]
 
-const TITLES: Record<AppPage, string> = {
+export const TITLES: Record<AppPage, string> = {
   torn: 'Torn',
+  browser: 'Browser',
+  tools: 'Tools',
+  war: 'War',
+  faction: 'Faction',
+  company: 'Company',
+  community: 'Community',
+  workshop: 'Workshop',
   alerts: 'Alerts',
   reminders: 'Reminders',
   account: 'Account',
@@ -100,13 +124,13 @@ export function MainView() {
   const snapshot = useSnapshot()
   const settings = useSettings()
   const activity = useActivity()
-  const feed = useFeed()
   const [hasKey, refreshKey] = useHasKey()
   const [page, setPage] = useState<AppPage>('torn')
   const [fresh, setFresh] = useState<Set<string>>(new Set())
   const [side, setSide] = useState<SideTab | null>(null)
   const [palette, setPalette] = useState(false)
   const [addingReminder, setAddingReminder] = useState(false)
+  const [toolsTab, setToolsTab] = useState<'items' | 'travel' | 'hire' | 'mail' | undefined>(undefined)
 
   const unseen = activity.filter((entry) => !entry.seen)
 
@@ -195,7 +219,7 @@ export function MainView() {
     )
   }
 
-  const covered = notice !== null || feed.announcement !== null || feed.update !== null || palette
+  const covered = notice !== null || palette
   const showStarter = snapshot !== null && isNewPlayer(snapshot) && !settings.starterDismissed
 
   return (
@@ -231,27 +255,90 @@ export function MainView() {
       </header>
       <div className="body">
         <nav className="rail" aria-label="Sections">
-          {RAIL.map((item) => (
-            <button
-              type="button"
-              key={item.page}
-              className="rail-item"
-              title={item.label}
-              aria-current={page === item.page ? 'page' : undefined}
-              onClick={() => setPage(item.page)}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-              {item.page === 'alerts' && unseen.length > 0 ? (
-                <span className="badge" aria-label={`${unseen.length} new`}>
-                  {unseen.length > 99 ? '99+' : unseen.length}
-                </span>
-              ) : null}
-            </button>
-          ))}
+          {[...RAIL, null, ...RAIL_BOTTOM].map((item) =>
+            item === null ? (
+              <span key="gap" className="rail-gap" />
+            ) : (
+              <button
+                type="button"
+                key={item.page}
+                className="rail-item"
+                title={item.label}
+                aria-current={page === item.page ? 'page' : undefined}
+                onClick={() => setPage(item.page)}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+                {item.page === 'alerts' && unseen.length > 0 ? (
+                  <span className="badge" aria-label={`${unseen.length} new`}>
+                    {unseen.length > 99 ? '99+' : unseen.length}
+                  </span>
+                ) : null}
+              </button>
+            )
+          )}
         </nav>
         <main className="content">
+          <Banners />
           <GameView shown={page === 'torn'} covered={covered} />
+          {page === 'browser' ? <BrowserView covered={covered} /> : null}
+          {page === 'tools' ? (
+            <div className="page">
+              <div className="page-inner wide">
+                <ToolsView key={toolsTab ?? 'items'} start={toolsTab} />
+              </div>
+            </div>
+          ) : null}
+          {page === 'faction' ? (
+            <div className="page">
+              <div className="page-inner wide">
+                <FactionView
+                  onLink={(url) => {
+                    setPage('torn')
+                    void window.desktop.openLink(url)
+                  }}
+                />
+              </div>
+            </div>
+          ) : null}
+          {page === 'company' ? (
+            <div className="page">
+              <div className="page-inner wide">
+                <CompanyView
+                  onHire={() => {
+                    setToolsTab('hire')
+                    setPage('tools')
+                  }}
+                />
+              </div>
+            </div>
+          ) : null}
+          {page === 'community' ? (
+            <div className="page">
+              <div className="page-inner">
+                <CommunityView onAccount={() => setPage('account')} />
+              </div>
+            </div>
+          ) : null}
+          {page === 'workshop' ? (
+            <div className="page">
+              <div className="page-inner">
+                <WorkshopView onAccount={() => setPage('account')} />
+              </div>
+            </div>
+          ) : null}
+          {page === 'war' ? (
+            <div className="page">
+              <div className="page-inner wide">
+                <WarView
+                  go={(url) => {
+                    setPage('torn')
+                    void window.desktop.openLink(url)
+                  }}
+                />
+              </div>
+            </div>
+          ) : null}
           {page === 'alerts' ? (
             <div className="page">
               <div className="page-inner">
@@ -282,7 +369,7 @@ export function MainView() {
       </div>
       <StatusBar snapshot={snapshot} chainWarnSeconds={settings.chainWarnSeconds} onGo={setPage} />
       {palette ? <Palette items={items} onClose={() => setPalette(false)} /> : null}
-      {notice ?? <Posts />}
+      {notice}
     </div>
   )
 }

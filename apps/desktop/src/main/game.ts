@@ -1,5 +1,6 @@
-import { autoZoom, TORN_PAGES, type GameAction, type GameBounds, type GameState } from '@app/shared'
+import { autoZoom, TORN_PAGES, type GameAction, type GameBounds, type GameState, type InstalledScript } from '@app/shared'
 import { session, shell, WebContentsView, type BrowserWindow } from 'electron'
+import { scriptsFor, wrapScript } from './scripts'
 import { isTornUrl, isWebUrl } from './torn/urls'
 
 const PARTITION = 'persist:torn'
@@ -12,6 +13,8 @@ export interface GameOptions {
   zoom: () => number | null
   onState: (state: GameState) => void
   onShortcut: (shortcut: Shortcut) => void
+  onExternal?: (url: string) => void
+  scripts?: () => InstalledScript[]
 }
 
 export function shortcutFor(input: { key: string; control: boolean; meta: boolean; alt: boolean; shift: boolean }): Shortcut | GameAction | null {
@@ -32,6 +35,11 @@ export function createGame(options: GameOptions) {
   let view: WebContentsView | null = null
   let attachedTo: BrowserWindow | null = null
   let bounds: GameBounds | null = null
+
+  function external(url: string): void {
+    if (options.onExternal) options.onExternal(url)
+    else void shell.openExternal(url)
+  }
 
   function zoomFactor(): number {
     return options.zoom() ?? (bounds ? autoZoom(bounds.width) : 1)
@@ -76,13 +84,13 @@ export function createGame(options: GameOptions) {
     const contents = created.webContents
     contents.setWindowOpenHandler(({ url }) => {
       if (isTornUrl(url)) void contents.loadURL(url)
-      else if (isWebUrl(url)) void shell.openExternal(url)
+      else if (isWebUrl(url)) external(url)
       return { action: 'deny' }
     })
     contents.on('will-navigate', (event) => {
       if (isTornUrl(event.url)) return
       event.preventDefault()
-      if (isWebUrl(event.url)) void shell.openExternal(event.url)
+      if (isWebUrl(event.url)) external(event.url)
     })
     contents.on('will-redirect', (event) => {
       if (event.isMainFrame && !isTornUrl(event.url)) event.preventDefault()
@@ -95,7 +103,16 @@ export function createGame(options: GameOptions) {
       if (found === 'back' || found === 'forward' || found === 'reload') act(found)
       else options.onShortcut(found as Shortcut)
     })
-    contents.on('did-finish-load', () => contents.setZoomFactor(zoomFactor()))
+    const run = (phase: 'ready' | 'idle'): void => {
+      const url = contents.getURL()
+      if (!isTornUrl(url)) return
+      for (const script of scriptsFor(options.scripts?.() ?? [], url, phase)) void contents.executeJavaScript(wrapScript(script)).catch(() => undefined)
+    }
+    contents.on('dom-ready', () => run('ready'))
+    contents.on('did-finish-load', () => {
+      contents.setZoomFactor(zoomFactor())
+      run('idle')
+    })
     for (const name of EVENTS) contents.on(name as 'did-stop-loading', report)
     return created
   }

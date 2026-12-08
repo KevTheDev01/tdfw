@@ -60,7 +60,7 @@ export function AccountPanel() {
               </p>
               {me.premiumLifetime ? null : (
                 <p className="muted">
-                  To get premium, send Xanax in Torn with this code in the message: <b className="code">{me.linkCode}</b>
+                  To get premium, send Xanax in Torn to {APP.xanaxTo.name} [{APP.xanaxTo.id}] with this code in the message: <b className="code">{me.linkCode}</b>
                 </p>
               )}
             </>

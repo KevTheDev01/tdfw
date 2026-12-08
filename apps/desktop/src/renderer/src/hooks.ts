@@ -1,4 +1,4 @@
-import type { ActivityEntry, AppSettings, FeedResponse, GameState, Notebook, Reminder, Snapshot, TornStatus } from '@app/shared'
+import type { ActivityEntry, AppSettings, FeedResponse, GameState, HireState, InstalledScript, Notebook, Reminder, Snapshot, ToolsState, TornStatus, UpdateInfo, WarState, WebState } from '@app/shared'
 import { useEffect, useState } from 'react'
 
 function useLive<T>(initial: T, get: () => Promise<T | null>, on: (listener: (value: T) => void) => () => void, allowNull = false): T {
@@ -96,4 +96,40 @@ export function timeAgo(at: number, now: number): string {
   const hours = Math.floor(minutes / 60)
   if (hours < 24) return `${hours} h ago`
   return `${Math.floor(hours / 24)} d ago`
+}
+
+export function useWar(): WarState | null {
+  return useLive<WarState | null>(null, () => window.desktop.getWar(), (listener) => window.desktop.onWar(listener))
+}
+
+export function useTools(): ToolsState | null {
+  return useLive<ToolsState | null>(null, () => window.desktop.getTools(), (listener) => window.desktop.onTools(listener))
+}
+
+export function useUpdate(): UpdateInfo | null {
+  return useLive<UpdateInfo | null>(null, () => window.desktop.getUpdate(), (listener) => window.desktop.onUpdate(listener), true)
+}
+
+export function useHire(): HireState {
+  return useLive<HireState>(
+    { running: false, phase: '', checked: 0, found: [], error: null, finishedAt: null },
+    () => window.desktop.getHire(),
+    (listener) => window.desktop.onHire(listener)
+  )
+}
+
+export function useScripts(): InstalledScript[] {
+  return useLive<InstalledScript[]>([], () => window.desktop.getScripts(), (listener) => window.desktop.onScripts(listener))
+}
+
+export function useWeb(): WebState {
+  return useLive<WebState>(
+    { url: null, title: '', loading: false, canGoBack: false, canGoForward: false },
+    () => window.desktop.getWeb(),
+    (listener) => window.desktop.onWeb(listener)
+  )
+}
+
+export function money(value: number): string {
+  return `$${Math.round(value).toLocaleString('en-GB')}`
 }

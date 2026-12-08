@@ -10,6 +10,13 @@ export interface PaletteItem {
 
 const APP_LABELS: Record<AppPage, string> = {
   torn: 'Torn',
+  browser: 'Browser',
+  tools: 'Tools: items, travel, hire, mail',
+  war: 'War',
+  faction: 'Faction',
+  company: 'Company',
+  community: 'Community forum',
+  workshop: 'Workshop scripts',
   alerts: 'Alerts',
   reminders: 'Reminders',
   account: 'Account',

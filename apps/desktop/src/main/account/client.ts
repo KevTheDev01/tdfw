@@ -12,7 +12,20 @@ const MESSAGES: Record<string, string> = {
   expired: 'That code has expired, ask for a new one',
   locked: 'Too many wrong tries, ask for a new code',
   invalid_email: 'That email address does not look right',
-  mail_failed: 'The email could not be sent right now. Try again in a minute.'
+  mail_failed: 'The email could not be sent right now. Try again in a minute.',
+  not_signed_in: 'Sign in to your TDFW account in Account first.',
+  name_required: 'Pick a forum name first.',
+  name_invalid: 'Names are 3 to 20 letters, numbers, dashes or underscores.',
+  name_reserved: 'That name is reserved. Pick another.',
+  name_taken: 'Someone already has that name.',
+  staff_only: 'Only the developer can post there.',
+  thread_locked: 'That thread is locked.',
+  too_many_posts: 'Slow down a bit. Try again in a few minutes.',
+  empty_post: 'Write something first.',
+  needs_torn_match: 'The script needs a ==UserScript== header with an @match or @include for torn.com.',
+  too_many_pending: 'You already have 5 scripts waiting for review.',
+  no_thread: 'That thread is gone.',
+  no_script: 'That script is gone.'
 }
 
 async function errorMessage(response: Response): Promise<string> {
@@ -101,6 +114,28 @@ export function createAccountClient(deps: AccountDeps) {
         await post(`/posts/${postId}/ok`, {})
       } catch {
         return
+      }
+    },
+
+    async call<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown, signed = false): Promise<{ data: T | null; error: string | null }> {
+      const token = signed ? await deps.getToken() : null
+      if (signed && !token) return { data: null, error: MESSAGES.not_signed_in as string }
+      try {
+        const response = await call(`${deps.baseUrl()}${path}`, {
+          method,
+          headers: {
+            ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+            ...(token ? { authorization: `Bearer ${token}` } : {})
+          },
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: AbortSignal.timeout(15_000)
+        })
+        if (response.status === 401 && signed) await deps.setToken(null)
+        if (!response.ok) return { data: null, error: await errorMessage(response) }
+        if (response.status === 204) return { data: null, error: null }
+        return { data: (await response.json()) as T, error: null }
+      } catch {
+        return { data: null, error: 'Could not reach the TDFW server' }
       }
     },
 

@@ -11,13 +11,13 @@ export const BARS = [
 export const KEY_PAGE = 'https://www.torn.com/preferences.php#tab=api?step=addNewKey&title=TDFW&type=3'
 
 export const KEY_READS =
-  'It reads your bars, cooldowns, travel, cash on hand, education, bank investment, and your faction chain and organised crime. It never needs a Full Access key.'
+  'It reads your bars, cooldowns, travel, cash on hand, education, bank investment, your faction chain and organised crime, and during a ranked war the enemy faction and your own attacks. The tools you open also read item prices, your plushies and flowers, travel capacity, your company and faction, and the work stats leaderboard. It never needs a Full Access key.'
 
 const KEY_TERMS = [
   ['Data storage', 'Only on this PC'],
-  ['Data sharing', 'Nobody'],
+  ['Data sharing', 'Nobody. If you join a War Room, your claims and enemy hits on you are shared with your faction'],
   ['Purpose of use', 'Your own alerts, reminders and tools'],
-  ['Key storage and sharing', 'Stored encrypted on this PC, never shared'],
+  ['Key storage and sharing', 'Stored encrypted on this PC, never shared. Only if you join a War Room is it sent once to the TDFW server to check your faction, then thrown away'],
   ['Key access level', 'Limited Access']
 ] as const
 

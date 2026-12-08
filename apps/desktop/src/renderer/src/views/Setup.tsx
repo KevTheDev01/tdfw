@@ -1,11 +1,12 @@
-import { APP, type AppSettings } from '@app/shared'
+import { APP, PRICE_CHECK_MINUTES, PRICE_WATCH_LIMIT, type AppSettings, type ItemInfo } from '@app/shared'
 import { useState, type FormEvent } from 'react'
-import { useHasKey, useTornStatus } from '../hooks'
+import { money, useHasKey, useTools, useTornStatus } from '../hooks'
 import { TornStatusLine } from '../panels/ApiKey'
 import { KEY_PAGE, KEY_READS, KeyTerms, Mark } from '../parts'
 import { AlertChoices, Behaviour, QuietHours, Row } from './Settings'
+import { ItemPicker, useItems } from './Tools'
 
-const STEPS = ['Welcome', 'Connect', 'Alerts', 'Behaviour', 'Done'] as const
+const STEPS = ['Welcome', 'Connect', 'Alerts', 'Behaviour', 'Price alerts', 'Done'] as const
 
 function Connect({ onNext }: { onNext: () => void }) {
   const [key, setKey] = useState('')
@@ -62,6 +63,80 @@ function Connect({ onNext }: { onNext: () => void }) {
           {status.state === 'ok' ? 'Next' : 'Skip for now'}
         </button>
       </div>
+    </>
+  )
+}
+
+function PriceAlerts() {
+  const tools = useTools()
+  const { items, error } = useItems()
+  const [item, setItem] = useState<ItemInfo | null>(null)
+  const [price, setPrice] = useState('')
+  const [problem, setProblem] = useState<string | null>(null)
+
+  async function add(event: FormEvent): Promise<void> {
+    event.preventDefault()
+    if (!item) return
+    const result = await window.desktop.addWatch({ itemId: item.id, price: Number(price.replace(/[^0-9]/g, '')), direction: 'below' })
+    setProblem(result)
+    if (!result) {
+      setItem(null)
+      setPrice('')
+    }
+  }
+
+  const watches = tools?.watches ?? []
+  return (
+    <>
+      <h1>Price alerts</h1>
+      <p className="muted">
+        Pick any item and the price you want it at. When the cheapest Item Market listing gets there, {APP.name} tells you, even with Torn closed.
+      </p>
+      <ul className="plain-list">
+        <li>
+          You choose the item and the price. You can watch up to <b>{PRICE_WATCH_LIMIT} items</b> at once.
+        </li>
+        <li>
+          Each one is checked every {PRICE_CHECK_MINUTES} minutes, using one API call from your key, so 10 watches use about 2 calls a minute out of
+          Torn's 100.
+        </li>
+        <li>Torn caches market listings for up to an hour, so an alert can be a little behind the market.</li>
+        <li>Change or remove them any time in Tools, Items. Travel restock alerts live in Tools, Travel.</li>
+      </ul>
+      {error ? <p className="small faint">Connect your key first to pick items. You can set these up later in Tools.</p> : null}
+      {items.length > 0 ? (
+        <form className="template-form" onSubmit={(event) => void add(event)}>
+          {item ? (
+            <div className="line">
+              <span className="grow">
+                <b>{item.name}</b> <span className="small faint">market value {money(item.market)}</span>
+              </span>
+              <label>
+                <span className="label">Alert at or below</span>
+                <input className="money" inputMode="numeric" value={price} onChange={(event) => setPrice(event.target.value)} autoFocus />
+              </label>
+              <button type="submit" className="primary" disabled={!price}>
+                Watch
+              </button>
+            </div>
+          ) : (
+            <ItemPicker
+              items={items.filter((entry) => entry.tradable)}
+              placeholder="Search an item to watch, like Xanax"
+              onPick={(picked) => {
+                setItem(picked)
+                setPrice(String(Math.round(picked.market * 0.9)))
+              }}
+            />
+          )}
+          {problem ? <p className="bad small">{problem}</p> : null}
+        </form>
+      ) : null}
+      {watches.length > 0 ? (
+        <p className="small">
+          Watching {watches.length} of {PRICE_WATCH_LIMIT}: {watches.map((watch) => `${watch.name} at ${money(watch.price)}`).join(', ')}
+        </p>
+      ) : null}
     </>
   )
 }
@@ -125,7 +200,8 @@ export function Setup({ settings }: { settings: AppSettings }) {
             </div>
           </>
         ) : null}
-        {step === 4 ? (
+        {step === 4 ? <PriceAlerts /> : null}
+        {step === 5 ? (
           <>
             <h1>You are set</h1>
             <ul className="plain-list">
@@ -141,6 +217,12 @@ export function Setup({ settings }: { settings: AppSettings }) {
               <li>
                 <kbd>Ctrl Shift N</kbd> opens your notes and daily checklist beside the game.
               </li>
+              <li>
+                <b>Tools</b> has item prices, travel runs, hiring and mail templates. <b>Faction</b> and <b>Company</b> tell you what needs doing.
+              </li>
+              <li>
+                <b>Community</b> is where to report bugs and suggest ideas, and <b>Workshop</b> has scripts other players made.
+              </li>
             </ul>
             <div className="setup-actions">
               <button
@@ -153,7 +235,7 @@ export function Setup({ settings }: { settings: AppSettings }) {
             </div>
           </>
         ) : null}
-        {step > 0 && step < 4 ? (
+        {step > 0 && step < 5 ? (
           <div className="setup-nav">
             <button type="button" className="icon-text" onClick={back}>
               Back

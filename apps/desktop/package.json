@@ -1,6 +1,6 @@
 {
   "name": "@app/desktop",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "license": "GPL-3.0-only",
   "private": true,
   "description": "TDFW (Torn Down For What), an unofficial desktop companion for Torn",

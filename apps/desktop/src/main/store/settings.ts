@@ -58,7 +58,8 @@ export function mergeSettings(raw: unknown): AppSettings {
     notifiedAnnouncementId: cleanPostId(source.notifiedAnnouncementId),
     bookmarks: cleanBookmarks(source.bookmarks) ?? DEFAULT_BOOKMARKS.map((bookmark) => ({ ...bookmark })),
     showBookmarks: source.showBookmarks !== false,
-    zoom: cleanZoom(source.zoom)
+    zoom: cleanZoom(source.zoom),
+    warJoined: source.warJoined === true
   }
 }
 

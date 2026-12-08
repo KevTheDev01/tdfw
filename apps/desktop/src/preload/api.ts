@@ -18,7 +18,30 @@ import type {
   Snapshot,
   Sound,
   TornPage,
-  TornStatus
+  TornStatus,
+  WarReport,
+  WarState,
+  WarTermsView,
+  CompanyReport,
+  FactionReport,
+  ForumBoard,
+  ForumPost,
+  ForumThread,
+  HireFilter,
+  HireState,
+  InstalledScript,
+  ItemInfo,
+  ItemQuote,
+  OwnScript,
+  Result,
+  StockResponse,
+  Ticket,
+  ToolsState,
+  UpdateInfo,
+  WatchDirection,
+  WebAction,
+  WebState,
+  WorkshopScript
 } from '@app/shared'
 
 export type ShortcutName = 'palette' | 'notes'
@@ -79,4 +102,61 @@ export interface DesktopApi {
   addDaily(text: string): Promise<void>
   removeDaily(id: string): Promise<void>
   onShortcut(listener: (shortcut: ShortcutName) => void): () => void
+  getWar(): Promise<WarState>
+  onWar(listener: (state: WarState) => void): () => void
+  joinWar(on: boolean): Promise<void>
+  claimTarget(id: number): Promise<string | null>
+  releaseTarget(id: number): Promise<string | null>
+  setWarTerms(terms: WarTermsView): Promise<string | null>
+  warReport(): Promise<{ report: WarReport | null; error: string | null }>
+  getUpdate(): Promise<UpdateInfo | null>
+  onUpdate(listener: (update: UpdateInfo | null) => void): () => void
+  openUpdate(): Promise<void>
+  getTools(): Promise<ToolsState>
+  onTools(listener: (tools: ToolsState) => void): () => void
+  listItems(): Promise<Result<ItemInfo[]>>
+  quoteItem(id: number): Promise<Result<ItemQuote>>
+  ownedItems(): Promise<Result<Array<[number, number]>>>
+  addWatch(watch: { itemId: number; price: number; direction: WatchDirection }): Promise<string | null>
+  removeWatch(itemId: number): Promise<ToolsState>
+  travelStocks(force: boolean): Promise<Result<StockResponse>>
+  travelCapacity(): Promise<Result<number>>
+  travelSettings(patch: { ticket?: Ticket; capacity?: number }): Promise<ToolsState>
+  toggleRestock(watch: { country: string; itemId: number; name: string }): Promise<string | null>
+  clearTrips(): Promise<ToolsState>
+  saveTemplate(template: { id: string; name: string; subject: string; body: string }): Promise<string | null>
+  removeTemplate(id: string): Promise<ToolsState>
+  composeMail(input: { templateId: string; playerId: number; name: string }): Promise<string | null>
+  copyText(text: string): Promise<void>
+  getHire(): Promise<HireState>
+  onHire(listener: (state: HireState) => void): () => void
+  startHire(filter: HireFilter): Promise<void>
+  stopHire(): Promise<void>
+  loadCompany(force: boolean): Promise<Result<CompanyReport>>
+  loadFaction(force: boolean): Promise<Result<FactionReport>>
+  openProfile(id: number): Promise<void>
+  forumBoards(): Promise<Result<{ boards: Array<{ board: ForumBoard; threads: number; lastPostAt: string | null }> }>>
+  forumList(board: ForumBoard, offset: number): Promise<Result<{ total: number; threads: ForumThread[] }>>
+  forumThread(id: number): Promise<Result<{ thread: ForumThread; posts: ForumPost[] }>>
+  forumPost(board: ForumBoard, title: string, body: string): Promise<Result<ForumThread>>
+  forumReply(id: number, body: string): Promise<Result<ForumPost>>
+  setForumName(name: string): Promise<Result<null>>
+  workshopList(sort: 'popular' | 'new', query: string): Promise<Result<{ scripts: WorkshopScript[] }>>
+  workshopMine(): Promise<Result<{ scripts: OwnScript[] }>>
+  workshopGet(id: number): Promise<Result<WorkshopScript & { code: string }>>
+  workshopSubmit(script: { name: string; description: string; version: string; code: string }, id: number | null): Promise<Result<OwnScript>>
+  getScripts(): Promise<InstalledScript[]>
+  onScripts(listener: (scripts: InstalledScript[]) => void): () => void
+  installScript(id: number): Promise<string | null>
+  addScript(code: string): Promise<string | null>
+  toggleScript(key: string, on: boolean): Promise<InstalledScript[]>
+  removeScript(key: string): Promise<InstalledScript[]>
+  getWeb(): Promise<WebState>
+  onWeb(listener: (state: WebState) => void): () => void
+  setWebBounds(bounds: GameBounds | null): Promise<void>
+  webGo(input: string): Promise<void>
+  webAction(action: WebAction): Promise<void>
+  webResume(): Promise<void>
+  webForget(url: string | null): Promise<ToolsState>
+  webClear(): Promise<void>
 }

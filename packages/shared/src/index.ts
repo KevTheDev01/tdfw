@@ -2,7 +2,8 @@ export const APP = {
   name: 'TDFW',
   fullName: 'Torn Down For What',
   id: 'tdfw',
-  disclaimer: 'Unofficial fan-made tool. Not affiliated with, endorsed by or sponsored by Torn.'
+  disclaimer: 'Unofficial fan-made tool. Not affiliated with, endorsed by or sponsored by Torn.',
+  xanaxTo: { name: 'Hexly', id: 3268572 }
 } as const
 
 export interface Bar {
@@ -106,7 +107,7 @@ export interface GameState {
   autoZoom: boolean
 }
 
-export const APP_PAGES = ['torn', 'alerts', 'reminders', 'account', 'settings'] as const
+export const APP_PAGES = ['torn', 'browser', 'tools', 'war', 'faction', 'company', 'community', 'workshop', 'alerts', 'reminders', 'account', 'settings'] as const
 
 export type AppPage = (typeof APP_PAGES)[number]
 
@@ -172,7 +173,12 @@ export const ALERT_IDS = [
   'organised_crime_ready',
   'education_finished',
   'bank_investment_finished',
-  'wallet_exposed'
+  'wallet_exposed',
+  'war_retal',
+  'war_bonus',
+  'war_cap',
+  'price_alert',
+  'restock_alert'
 ] as const
 
 export type AlertId = (typeof ALERT_IDS)[number]
@@ -249,7 +255,12 @@ export const ALERT_LABELS: Record<AlertId, string> = {
   organised_crime_ready: 'Organised crime ready',
   education_finished: 'Education finished',
   bank_investment_finished: 'Bank investment finished',
-  wallet_exposed: 'Carrying too much cash'
+  wallet_exposed: 'Carrying too much cash',
+  war_retal: 'Retaliation chance',
+  war_bonus: 'Chain bonus coming up',
+  war_cap: 'War hit limit',
+  price_alert: 'Item price alert',
+  restock_alert: 'Travel restock'
 }
 
 export const DEFAULT_ALERT_SETTINGS: AlertSettings = {
@@ -265,7 +276,12 @@ export const DEFAULT_ALERT_SETTINGS: AlertSettings = {
   organised_crime_ready: { on: true, sticky: false, sound: 'bell' },
   education_finished: { on: true, sticky: false, sound: 'none' },
   bank_investment_finished: { on: true, sticky: true, sound: 'bell' },
-  wallet_exposed: { on: true, sticky: true, sound: 'alarm' }
+  wallet_exposed: { on: true, sticky: true, sound: 'alarm' },
+  war_retal: { on: true, sticky: false, sound: 'chime' },
+  war_bonus: { on: true, sticky: true, sound: 'alarm' },
+  war_cap: { on: true, sticky: true, sound: 'bell' },
+  price_alert: { on: true, sticky: true, sound: 'bell' },
+  restock_alert: { on: true, sticky: false, sound: 'chime' }
 }
 
 export const ALERT_HELP: Record<AlertId, string> = {
@@ -281,7 +297,12 @@ export const ALERT_HELP: Record<AlertId, string> = {
   organised_crime_ready: 'Your faction crime can be started.',
   education_finished: 'Your course is done, so you can start the next one.',
   bank_investment_finished: 'Your investment has paid out and the money is idle.',
-  wallet_exposed: 'Cash on hand can be mugged. Money in a vault or bank cannot.'
+  wallet_exposed: 'Cash on hand can be mugged. Money in a vault or bank cannot.',
+  war_retal: 'During a war, an enemy just hit someone in your faction. Hospitalising them in the next 5 minutes gives 1.5x.',
+  war_bonus: 'During a war, the next chain hit is a bonus hit. Make it a war target.',
+  war_cap: 'Your leader set a hit or score limit for this war and you are close to it.',
+  price_alert: 'An item you watch in Tools is at the price you set on the Item Market.',
+  restock_alert: 'A country you watch in Tools has restocked an item, or it is time to fly to land on the restock.'
 }
 
 export const ALERT_TARGETS: Record<AlertId, TornPage> = {
@@ -297,7 +318,12 @@ export const ALERT_TARGETS: Record<AlertId, TornPage> = {
   organised_crime_ready: 'faction',
   education_finished: 'education',
   bank_investment_finished: 'bank',
-  wallet_exposed: 'vault'
+  wallet_exposed: 'vault',
+  war_retal: 'faction',
+  war_bonus: 'faction',
+  war_cap: 'faction',
+  price_alert: 'market',
+  restock_alert: 'travel'
 }
 
 export const ALERT_GROUPS: Array<{ title: string; ids: AlertId[] }> = [
@@ -316,7 +342,9 @@ export const ALERT_GROUPS: Array<{ title: string; ids: AlertId[] }> = [
     ]
   },
   { title: 'Money', ids: ['wallet_exposed', 'bank_investment_finished'] },
-  { title: 'Faction', ids: ['chain_dropping'] }
+  { title: 'Faction', ids: ['chain_dropping'] },
+  { title: 'War', ids: ['war_retal', 'war_bonus', 'war_cap'] },
+  { title: 'Tools', ids: ['price_alert', 'restock_alert'] }
 ]
 
 export const WALLET_WARN = { min: 100_000, max: 100_000_000_000 } as const
@@ -388,6 +416,7 @@ export interface AppSettings {
   bookmarks: Bookmark[]
   showBookmarks: boolean
   zoom: number | null
+  warJoined: boolean
 }
 
 export type GeneralPatch = Partial<
@@ -482,6 +511,7 @@ export interface MeResponse {
   premiumUntil: string | null
   premiumLifetime: boolean
   premium: boolean
+  displayName: string | null
 }
 
 export interface VerifyResponse {
@@ -510,3 +540,7 @@ export interface AccountStatus {
   me: MeResponse | null
   error: string | null
 }
+
+export * from './war.js'
+export * from './tools.js'
+export * from './community.js'
